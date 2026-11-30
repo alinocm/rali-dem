@@ -34,6 +34,13 @@ PROTOCOLE_VERSION    = "v2"
 CONSENTEMENT_VERSION = "2026-11-26"
 NB_GENERES           = 6        # questions generees par session (3 par mode)
 FEEDBACK_IMMEDIAT    = False    # pas de correction pendant la session (decision du 26/11/2026)
+# Alerte d'effort (decision du 30/11/2026, apres le pilote) : apres
+# NB_RAPIDES_ALERTE reponses consecutives donnees en moins de
+# SEUIL_RAPIDE_S secondes de temps actif, l'etudiant voit un message
+# l'invitant a lire chaque question. Le compte repart a zero apres
+# chaque alerte.
+SEUIL_RAPIDE_S       = 3.0
+NB_RAPIDES_ALERTE    = 3
 
 OBJECTIFS = [
     "PROP", "VVER", "TVER", "NEG_SIMPLE", "CONN_ID",
@@ -253,6 +260,7 @@ def init_tables_experimentation():
         "temps_cache_ms":      "REAL",
         "nb_changements":      "INTEGER",
         "date_reception":      "TEXT",
+        "alerte_rapide":       "INTEGER",
     })
     # Une seule reponse par (session, rang) pour le protocole v2
     # (les doublons de la collecte v1 restent dans la base, intacts).
@@ -824,12 +832,13 @@ def enregistrer_reponse_exp(
             return {"success": False, "error": "Session inconnue"}
 
         existante = cur.execute("""
-            SELECT est_correct, reponse_correcte FROM exp_reponses
+            SELECT est_correct, reponse_correcte, alerte_rapide FROM exp_reponses
             WHERE session_id=? AND numero_question=? AND protocole_version IS NOT NULL
         """, (s["id"], rang)).fetchone()
         if existante:
             return _resultat(existante["est_correct"],
-                             existante["reponse_correcte"], deja=True)
+                             existante["reponse_correcte"], deja=True,
+                             alerte=bool(existante["alerte_rapide"]))
 
         si = cur.execute("""
             SELECT * FROM exp_session_items WHERE session_id=? AND rang=?
@@ -897,8 +906,10 @@ def enregistrer_reponse_exp(
             (s["id"],)).fetchone()[0]
         if prevues and faites >= prevues:
             _cloturer_session(cur, s)
+        alerte = (faites < prevues) and _verifier_alerte_rapide(cur, s["id"], rang)
         conn.commit()
-        return _resultat(correct, item["reponse_correcte"], deja=False)
+        return _resultat(correct, item["reponse_correcte"], deja=False,
+                         alerte=alerte)
     except sqlite3.IntegrityError:
         # Envoi simultane : la premiere reponse a ete gardee
         conn.rollback()
@@ -912,8 +923,33 @@ def enregistrer_reponse_exp(
         conn.close()
 
 
-def _resultat(correct: int, reponse_correcte: str, deja: bool) -> Dict:
-    out = {"success": True, "deja_enregistree": deja}
+def _verifier_alerte_rapide(cur, session_id: int, rang: int) -> bool:
+    """Vrai si les NB_RAPIDES_ALERTE dernieres reponses (dont celle-ci)
+    sont rapides et qu'aucune d'elles n'a deja declenche l'alerte.
+    Marque alors la reponse courante (alerte_rapide = 1)."""
+    dernieres = cur.execute("""
+        SELECT numero_question, temps_reel_s, temps_cache_ms, alerte_rapide
+        FROM exp_reponses
+        WHERE session_id=? AND protocole_version IS NOT NULL
+        ORDER BY numero_question DESC LIMIT ?
+    """, (session_id, NB_RAPIDES_ALERTE)).fetchall()
+    if len(dernieres) < NB_RAPIDES_ALERTE or dernieres[0]["numero_question"] != rang:
+        return False
+    rapides = all(
+        (r["temps_reel_s"] or 0) - (r["temps_cache_ms"] or 0) / 1000 < SEUIL_RAPIDE_S
+        for r in dernieres)
+    if not rapides or any(r["alerte_rapide"] for r in dernieres):
+        return False
+    cur.execute("""UPDATE exp_reponses SET alerte_rapide=1
+                   WHERE session_id=? AND numero_question=?
+                     AND protocole_version IS NOT NULL""", (session_id, rang))
+    return True
+
+
+def _resultat(correct: int, reponse_correcte: str, deja: bool,
+              alerte: bool = False) -> Dict:
+    out = {"success": True, "deja_enregistree": deja,
+           "alerte_rapide": bool(alerte)}
     if FEEDBACK_IMMEDIAT:
         out["est_correct"] = int(correct)
         out["reponse_correcte"] = reponse_correcte
@@ -1085,7 +1121,7 @@ def exporter_reponses_v2_csv() -> str:
                r.est_correct, r.temps_reel_s, r.temps_cache_ms,
                r.nb_changements, i.params_version,
                r.distracteur_choisi, i.reponse_correcte AS item_correcte,
-               i.distracteurs_json
+               i.distracteurs_json, r.alerte_rapide
         FROM exp_reponses r
         JOIN exp_sessions s     ON s.id = r.session_id
         JOIN exp_participants p ON p.id = r.participant_id
@@ -1109,7 +1145,8 @@ def exporter_reponses_v2_csv() -> str:
                "nb_choix", "position_correcte", "position_choisie",
                "est_correct", "temps_reel_s", "temps_cache_s",
                "nb_changements", "params_version",
-               "temps_actif_s", "option_choisie", "distracteur_index"]
+               "temps_actif_s", "option_choisie", "distracteur_index",
+               "alerte_rapide"]
 
     def ligne(r):
         a = json.loads(r["ert_a_detail_json"] or "{}") or {}
@@ -1136,7 +1173,8 @@ def exporter_reponses_v2_csv() -> str:
                 _temps_actif(r["temps_reel_s"], r["temps_cache_ms"]),
                 r["distracteur_choisi"],
                 _index_distracteur(r["distracteur_choisi"], r["item_correcte"],
-                                   r["distracteurs_json"])]
+                                   r["distracteurs_json"]),
+                int(r["alerte_rapide"] or 0)]
     return _csv(entetes, (ligne(r) for r in rows))
 
 

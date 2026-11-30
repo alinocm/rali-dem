@@ -142,6 +142,18 @@ textarea { width: 100%; padding: 10px; border: 1.5px solid #ccc; border-radius: 
   </div>
 </div>
 
+<!-- ALERTE : RÉPONSES TRÈS RAPIDES -->
+<div id="s-alerte" class="screen">
+  <div class="card" style="text-align:center">
+    <h2>Prenez le temps de lire</h2>
+    <p>Vous avez répondu très vite aux dernières questions.</p>
+    <p>Lisez chaque question et toutes les réponses proposées en entier avant de choisir.
+       Il n'y a pas de limite de temps, et vos réponses servent à la recherche
+       seulement si elles reflètent votre réflexion.</p>
+    <button class="btn" id="btn-alerte">J'ai compris, continuer</button>
+  </div>
+</div>
+
 <!-- ÉVALUATION -->
 <div id="s-eval" class="screen">
   <div class="card">
@@ -335,6 +347,7 @@ function envoyerReponse(corps) {
       zone.style.display = 'block';
     }
     el('btn-val').style.display = 'none';
+    S.alerte = !!r.alerte_rapide;
     var bs = el('btn-suiv'); bs.style.display = 'block'; bs.disabled = false;
   });
 }
@@ -342,7 +355,14 @@ function envoyerReponse(corps) {
 el('btn-suiv').addEventListener('click', function () {
   if (this.disabled) return;
   this.disabled = true;                   // un seul clic pris en compte
+  if (S.alerte) { S.alerte = false; go('s-alerte'); return; }
   chargerQ();
+});
+
+// Alerte d'effort : affichée entre deux questions, avant que le
+// chronomètre de la question suivante ne démarre.
+el('btn-alerte').addEventListener('click', function () {
+  go('s-question'); chargerQ();
 });
 
 // ── Évaluation ────────────────────────────────────────────────
