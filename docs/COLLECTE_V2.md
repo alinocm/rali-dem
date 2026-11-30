@@ -66,6 +66,18 @@ reçoivent le même item. Les items du pilote sont donc ceux de la collecte.
 Les mêmes opérations restent possibles par l'API (`/api/exp/banque/generer`,
 `/export`, `/validation`, `/validation_csv`, `/etat`).
 
+## Colonnes ajoutées après le pilote (30/11/2026)
+
+- `temps_actif_s` : temps de réponse sans le temps passé hors de l'onglet
+  (`temps_reel_s` − `temps_cache_s`). C'est le temps à analyser.
+- `option_choisie` : texte de l'option cliquée.
+- `distracteur_index` : 0 = bonne réponse, 1 à 3 = distracteur choisi, dans
+  l'ordre de `distracteurs_json` de l'export des items.
+
+Une session passe à « terminee » dès la 30e réponse, même si le questionnaire
+n'est pas rempli. L'étudiant qui revient avec son e-mail est alors conduit au
+questionnaire.
+
 ## Exports (administrateur)
 
 | Route | Contenu |

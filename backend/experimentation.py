@@ -336,6 +336,15 @@ def inscrire_participant(
             out.update({"success": True, "deja_inscrit": True})
             return out
 
+        etab = " ".join((etablissement or "").split())
+        deja_vu = cur.execute(
+            "SELECT etablissement FROM exp_participants "
+            "WHERE UPPER(etablissement)=UPPER(?) ORDER BY id LIMIT 1",
+            (etab,)).fetchone()
+        if deja_vu:
+            etab = deja_vu[0]
+        elif etab and len(etab) <= 8 and " " not in etab:
+            etab = etab.upper()          # sigle : ENSPY, UY1…
         code = "P" + secrets.token_hex(4).upper()
         while cur.execute("SELECT 1 FROM exp_participants WHERE code_anonyme=?",
                           (code,)).fetchone():
@@ -347,7 +356,7 @@ def inscrire_participant(
              consentement_version, consentement_date)
             VALUES (?,?,?,?,?,?,?,?,?,?,?)
         """, (code, (nom or "").strip(), (prenom or "").strip(), email_n,
-              niveau_etudes, (etablissement or "").strip(), 1, _now(),
+              niveau_etudes, etab, 1, _now(),
               utilisateur_id, consentement_version or CONSENTEMENT_VERSION,
               _now()))
         conn.commit()
@@ -646,9 +655,14 @@ def creer_session_exp(participant_id: int, user_agent: str = "") -> Dict:
                     "nb_repondues": _nb_repondues(cur, en_cours["id"])}
 
         deja = cur.execute("""
-            SELECT 1 FROM exp_sessions
+            SELECT * FROM exp_sessions
             WHERE participant_id=? AND protocole_version=? AND statut='terminee'
         """, (participant_id, PROTOCOLE_VERSION)).fetchone()
+        if deja and not _questionnaire_fait(cur, deja["id"]):
+            # 30 reponses donnees, questionnaire pas encore rempli
+            return {"success": True, "reprise": True, "jeton": deja["jeton"],
+                    "nb_questions": deja["nb_questions_cible"],
+                    "nb_repondues": _nb_repondues(cur, deja["id"])}
         if deja:
             return {"success": False, "deja_terminee": True,
                     "error": "Vous avez deja termine la session."}
@@ -695,6 +709,12 @@ def _session_par_jeton(cur, jeton: str):
         (jeton, PROTOCOLE_VERSION)).fetchone()
 
 
+def _questionnaire_fait(cur, session_id: int) -> bool:
+    return cur.execute(
+        "SELECT 1 FROM exp_eval_qualitative WHERE session_id=? "
+        "AND protocole_version IS NOT NULL", (session_id,)).fetchone() is not None
+
+
 def _nb_repondues(cur, session_id: int) -> int:
     return cur.execute(
         "SELECT COUNT(*) FROM exp_reponses WHERE session_id=? "
@@ -721,6 +741,10 @@ def question_suivante(jeton: str) -> Dict:
         if not s:
             return {"success": False, "error": "Session inconnue"}
         if s["statut"] == "terminee":
+            if not _questionnaire_fait(cur, s["id"]):
+                total = s["nb_questions_cible"]
+                return {"success": True, "fin_questions": True,
+                        "nb_questions": total, "nb_repondues": total}
             return {"success": True, "terminee": True}
 
         si = cur.execute("""
@@ -865,6 +889,14 @@ def enregistrer_reponse_exp(
                 WHERE session_id=? AND protocole_version IS NOT NULL)
             WHERE id=?
         """, (s["id"], s["id"]))
+        prevues = cur.execute(
+            "SELECT COUNT(*) FROM exp_session_items WHERE session_id=?",
+            (s["id"],)).fetchone()[0]
+        faites = cur.execute(
+            "SELECT nb_questions_faites FROM exp_sessions WHERE id=?",
+            (s["id"],)).fetchone()[0]
+        if prevues and faites >= prevues:
+            _cloturer_session(cur, s)
         conn.commit()
         return _resultat(correct, item["reponse_correcte"], deja=False)
     except sqlite3.IntegrityError:
@@ -901,6 +933,33 @@ def _temps_secondes(temps_ms, debut, fin) -> float:
         return -1.0      # valeur impossible, reperable a l'analyse
 
 
+def _cloturer_session(cur, s) -> Dict:
+    """Passe la session a « terminee » (une seule fois) et renvoie son
+    bilan. Appelee des la derniere reponse, que l'etudiant remplisse
+    ou non le questionnaire ensuite."""
+    st = cur.execute("""
+        SELECT COUNT(*) total, SUM(est_correct) ok, AVG(temps_reel_s) tm
+        FROM exp_reponses WHERE session_id=? AND protocole_version IS NOT NULL
+    """, (s["id"],)).fetchone()
+    total, ok = st["total"] or 0, st["ok"] or 0
+    score = round(ok / total * 100, 1) if total else 0.0
+    if s["statut"] != "terminee":
+        duree = None
+        try:
+            d = datetime.fromisoformat(s["date_debut"])
+            if d.tzinfo is None:
+                d = d.replace(tzinfo=timezone.utc)
+            duree = round((datetime.now(timezone.utc) - d).total_seconds())
+        except Exception:
+            pass
+        cur.execute("""
+            UPDATE exp_sessions SET statut='terminee', date_fin=?,
+                duree_totale_s=?, score_global=?, nb_questions_faites=?
+            WHERE id=? AND statut != 'terminee'
+        """, (_now(), duree, score, total, s["id"]))
+    return {"total": total, "ok": ok, "score": score, "tm": st["tm"]}
+
+
 def terminer_session_exp(jeton: str) -> Dict:
     conn = _connexion()
     cur  = conn.cursor()
@@ -908,27 +967,10 @@ def terminer_session_exp(jeton: str) -> Dict:
         s = _session_par_jeton(cur, jeton)
         if not s:
             return {"success": False, "error": "Session inconnue"}
-        st = cur.execute("""
-            SELECT COUNT(*) total, SUM(est_correct) ok, AVG(temps_reel_s) tm
-            FROM exp_reponses WHERE session_id=? AND protocole_version IS NOT NULL
-        """, (s["id"],)).fetchone()
-        total, ok = st["total"] or 0, st["ok"] or 0
-        score = round(ok / total * 100, 1) if total else 0.0
-        if s["statut"] != "terminee":
-            duree = None
-            try:
-                d = datetime.fromisoformat(s["date_debut"])
-                if d.tzinfo is None:
-                    d = d.replace(tzinfo=timezone.utc)
-                duree = round((datetime.now(timezone.utc) - d).total_seconds())
-            except Exception:
-                pass
-            cur.execute("""
-                UPDATE exp_sessions SET statut='terminee', date_fin=?,
-                    duree_totale_s=?, score_global=?, nb_questions_faites=?
-                WHERE id=?
-            """, (_now(), duree, score, total, s["id"]))
-            conn.commit()
+        b = _cloturer_session(cur, s)
+        conn.commit()
+        total, ok, score = b["total"], b["ok"], b["score"]
+        st = {"tm": b["tm"]}
         code = cur.execute("SELECT code_anonyme FROM exp_participants WHERE id=?",
                            (s["participant_id"],)).fetchone()[0]
         return {"success": True, "score_global": score, "nb_correctes": ok,
@@ -1041,7 +1083,9 @@ def exporter_reponses_v2_csv() -> str:
                i.ert_b_s, i.ert_b_structurel_s, i.ert_b_detail_json,
                r.nb_choix, r.position_correcte, r.position_choisie,
                r.est_correct, r.temps_reel_s, r.temps_cache_ms,
-               r.nb_changements, i.params_version
+               r.nb_changements, i.params_version,
+               r.distracteur_choisi, i.reponse_correcte AS item_correcte,
+               i.distracteurs_json
         FROM exp_reponses r
         JOIN exp_sessions s     ON s.id = r.session_id
         JOIN exp_participants p ON p.id = r.participant_id
@@ -1064,7 +1108,8 @@ def exporter_reponses_v2_csv() -> str:
                "ert_b_profondeur", "ert_b_bonus_analyse",
                "nb_choix", "position_correcte", "position_choisie",
                "est_correct", "temps_reel_s", "temps_cache_s",
-               "nb_changements", "params_version"]
+               "nb_changements", "params_version",
+               "temps_actif_s", "option_choisie", "distracteur_index"]
 
     def ligne(r):
         a = json.loads(r["ert_a_detail_json"] or "{}") or {}
@@ -1087,8 +1132,31 @@ def exporter_reponses_v2_csv() -> str:
                 r["est_correct"], r["temps_reel_s"],
                 None if r["temps_cache_ms"] is None
                 else round(r["temps_cache_ms"] / 1000, 3),
-                r["nb_changements"], r["params_version"]]
+                r["nb_changements"], r["params_version"],
+                _temps_actif(r["temps_reel_s"], r["temps_cache_ms"]),
+                r["distracteur_choisi"],
+                _index_distracteur(r["distracteur_choisi"], r["item_correcte"],
+                                   r["distracteurs_json"])]
     return _csv(entetes, (ligne(r) for r in rows))
+
+
+def _temps_actif(reel_s, cache_ms):
+    """Temps de reponse sans le temps passe hors de l'onglet."""
+    if reel_s is None:
+        return None
+    return round(max(0.0, reel_s - (cache_ms or 0) / 1000), 3)
+
+
+def _index_distracteur(choisi, correcte, distracteurs_json):
+    """0 = bonne reponse, 1 a 3 = distracteur choisi (ordre de l'item)."""
+    if choisi is None:
+        return None
+    if choisi == correcte:
+        return 0
+    try:
+        return json.loads(distracteurs_json or "[]").index(choisi) + 1
+    except ValueError:
+        return None
 
 
 def exporter_items_csv() -> str:
