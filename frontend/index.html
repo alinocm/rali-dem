@@ -2396,9 +2396,32 @@ async function changerMotDePasse() {
 
 var EXP_PARTICIPANTS = []; // cache local
 
+var EXP_PHASE = null;
+function afficherPhase(phase) {
+  EXP_PHASE = phase;
+  const el = document.getElementById('exp-phase');
+  el.textContent = phase === 'collecte' ? 'Collecte principale' : 'Pilote';
+  el.style.color = phase === 'collecte' ? '#2E7D32' : '#E65100';
+  document.getElementById('btn-phase').textContent =
+    phase === 'collecte' ? 'Revenir au pilote' : 'Passer à la collecte principale';
+}
+async function basculerPhase() {
+  const cible = EXP_PHASE === 'collecte' ? 'pilote' : 'collecte';
+  const msg = cible === 'collecte'
+    ? 'Passer à la collecte principale ? Les nouvelles sessions seront comptées dans la collecte, et les étudiants du pilote pourront repasser le test.'
+    : 'Revenir à la phase pilote ? Les nouvelles sessions seront comptées dans le pilote.';
+  if (!confirm(msg)) return;
+  try {
+    const r = await apiAuth('POST', '/exp/phase', { phase: cible });
+    afficherPhase(r.phase);
+    chargerStatsExp();
+  } catch (e) { alert('Changement impossible : ' + e.message); }
+}
+
 async function chargerStatsExp() {
   try {
     const r = await apiAuth('GET', '/exp/stats');
+    if (r.phase) afficherPhase(r.phase);
     const sv2 = r.sessions_v2 || {};
     document.getElementById('exp-nb-part').textContent = r.nb_participants || 0;
     document.getElementById('exp-nb-sess').textContent = sv2.terminee || 0;
@@ -2981,6 +3004,18 @@ showSection = function(id, el) {
 <section id="admin-experimentation" class="section">
   <div class="page-title">🧪 Expérimentation — Collecte de données</div>
 
+  <!-- Phase de l'expérimentation -->
+  <div class="card" style="margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+    <div style="font-weight:700;color:#374151">Phase en cours :</div>
+    <div id="exp-phase" style="font-weight:800;font-size:1.1rem">—</div>
+    <button class="btn" id="btn-phase" style="padding:7px 14px;border:1.5px solid #1565C0;color:#1565C0;background:#fff"
+            onclick="basculerPhase()">—</button>
+    <div style="font-size:.82rem;color:#6b7280;flex-basis:100%">
+      Chaque phase a ses propres sessions : un étudiant du pilote peut passer la collecte.
+      L'export indique la phase de chaque réponse et si l'étudiant a participé au pilote.
+    </div>
+  </div>
+
   <!-- Statistiques globales (collecte v2) -->
   <div id="exp-tb" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:24px">
     <div class="card" style="text-align:center">
@@ -2989,15 +3024,15 @@ showSection = function(id, el) {
     </div>
     <div class="card" style="text-align:center">
       <div style="font-size:32px;font-weight:800;color:#2E7D32" id="exp-nb-sess">—</div>
-      <div style="color:#6b7280;font-size:13px">Sessions terminées (v2)</div>
+      <div style="color:#6b7280;font-size:13px">Sessions terminées (phase en cours)</div>
     </div>
     <div class="card" style="text-align:center">
       <div style="font-size:32px;font-weight:800;color:#6A1B9A" id="exp-nb-cours">—</div>
-      <div style="color:#6b7280;font-size:13px">Sessions en cours (v2)</div>
+      <div style="color:#6b7280;font-size:13px">Sessions en cours (phase en cours)</div>
     </div>
     <div class="card" style="text-align:center">
       <div style="font-size:32px;font-weight:800;color:#E65100" id="exp-nb-rep">—</div>
-      <div style="color:#6b7280;font-size:13px">Réponses collectées (v2)</div>
+      <div style="color:#6b7280;font-size:13px">Réponses (phase en cours)</div>
     </div>
   </div>
 

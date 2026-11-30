@@ -87,6 +87,23 @@ message. Le compte repart à zéro après chaque alerte. La réponse qui a décl
 l'alerte porte `alerte_rapide = 1` dans l'export. Seuil et nombre :
 `SEUIL_RAPIDE_S` et `NB_RAPIDES_ALERTE` dans `backend/experimentation.py`.
 
+## Phases : pilote et collecte (décision du 30/11/2026)
+
+La page administrateur (Expérimentation) affiche la phase en cours et un bouton
+pour passer de l'une à l'autre. Chaque phase a ses propres sessions :
+
+- un étudiant qui a fait le pilote peut passer la collecte avec le même e-mail ;
+- une session de pilote inachevée n'est pas reprise pendant la collecte ;
+- la rotation des items générés repart de 0 au début de la collecte.
+
+Les sessions faites avant l'ajout de cette notion sont rangées dans le pilote.
+L'export des réponses et celui du questionnaire contiennent `phase` et
+`participant_pilote` (1 si l'étudiant a fait au moins une session de pilote).
+Analyse principale : `phase = collecte` et `participant_pilote = 0`.
+
+**Avant le premier étudiant de la collecte, cliquer sur « Passer à la collecte
+principale ».**
+
 ## Exports (administrateur)
 
 | Route | Contenu |

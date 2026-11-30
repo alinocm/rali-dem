@@ -32,6 +32,7 @@ from typing import Optional, Dict, List
 
 PROTOCOLE_VERSION    = "v2"
 CONSENTEMENT_VERSION = "2026-11-26"
+PHASES               = ("pilote", "collecte")
 NB_GENERES           = 6        # questions generees par session (3 par mode)
 FEEDBACK_IMMEDIAT    = False    # pas de correction pendant la session (decision du 26/11/2026)
 # Alerte d'effort (decision du 30/11/2026, apres le pilote) : apres
@@ -147,7 +148,20 @@ def init_tables_experimentation():
         "protocole_version": "TEXT",
         "numero_rotation":   "INTEGER",
         "user_agent":        "TEXT",
+        "phase":             "TEXT",
     })
+    # Phase courante (pilote ou collecte), reglee par l'administrateur.
+    # Premier demarrage avec cette notion : toutes les sessions v2 deja
+    # faites sont celles du pilote.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS exp_config (
+            cle    TEXT PRIMARY KEY,
+            valeur TEXT NOT NULL
+        )""")
+    if not cur.execute("SELECT 1 FROM exp_config WHERE cle='phase'").fetchone():
+        cur.execute("INSERT INTO exp_config (cle, valeur) VALUES ('phase', 'pilote')")
+        cur.execute("UPDATE exp_sessions SET phase='pilote' "
+                    "WHERE protocole_version IS NOT NULL AND phase IS NULL")
     cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_exp_sessions_jeton "
                 "ON exp_sessions(jeton) WHERE jeton IS NOT NULL")
 
@@ -641,6 +655,29 @@ def _ordre_sans_voisins(combis: List[tuple]) -> List[tuple]:
     return ordre
 
 
+def phase_courante(cur=None) -> str:
+    fermer = cur is None
+    if fermer:
+        conn = _connexion(); cur = conn.cursor()
+    try:
+        r = cur.execute("SELECT valeur FROM exp_config WHERE cle='phase'").fetchone()
+        return r[0] if r else "pilote"
+    finally:
+        if fermer:
+            conn.close()
+
+
+def changer_phase(phase: str) -> Dict:
+    if phase not in PHASES:
+        return {"success": False, "error": f"Phase inconnue : {phase}"}
+    conn = _connexion()
+    conn.execute("INSERT INTO exp_config (cle, valeur) VALUES ('phase', ?) "
+                 "ON CONFLICT(cle) DO UPDATE SET valeur=excluded.valeur", (phase,))
+    conn.commit()
+    conn.close()
+    return {"success": True, "phase": phase}
+
+
 def creer_session_exp(participant_id: int, user_agent: str = "") -> Dict:
     """Cree la session et son plan, ou renvoie la session en cours du
     participant (reprise)."""
@@ -651,11 +688,16 @@ def creer_session_exp(participant_id: int, user_agent: str = "") -> Dict:
                            (participant_id,)).fetchone():
             return {"success": False, "error": "Participant inconnu"}
 
+        # Chaque phase est independante : un etudiant du pilote peut
+        # passer la collecte ; une session de pilote inachevee n'est pas
+        # reprise pendant la collecte.
+        phase = phase_courante(cur)
         en_cours = cur.execute("""
             SELECT * FROM exp_sessions
             WHERE participant_id=? AND protocole_version=? AND statut='en_cours'
+              AND phase=?
             ORDER BY id DESC LIMIT 1
-        """, (participant_id, PROTOCOLE_VERSION)).fetchone()
+        """, (participant_id, PROTOCOLE_VERSION, phase)).fetchone()
         if en_cours:
             return {"success": True, "reprise": True,
                     "jeton": en_cours["jeton"],
@@ -665,7 +707,8 @@ def creer_session_exp(participant_id: int, user_agent: str = "") -> Dict:
         deja = cur.execute("""
             SELECT * FROM exp_sessions
             WHERE participant_id=? AND protocole_version=? AND statut='terminee'
-        """, (participant_id, PROTOCOLE_VERSION)).fetchone()
+              AND phase=?
+        """, (participant_id, PROTOCOLE_VERSION, phase)).fetchone()
         if deja and not _questionnaire_fait(cur, deja["id"]):
             # 30 reponses donnees, questionnaire pas encore rempli
             return {"success": True, "reprise": True, "jeton": deja["jeton"],
@@ -675,9 +718,11 @@ def creer_session_exp(participant_id: int, user_agent: str = "") -> Dict:
             return {"success": False, "deja_terminee": True,
                     "error": "Vous avez deja termine la session."}
 
+        # La rotation repart de 0 a chaque phase : la collecte couvre les
+        # 30 combinaisons generees par blocs complets de 5 sessions.
         rotation = cur.execute(
-            "SELECT COUNT(*) FROM exp_sessions WHERE protocole_version=?",
-            (PROTOCOLE_VERSION,)).fetchone()[0]
+            "SELECT COUNT(*) FROM exp_sessions WHERE protocole_version=? AND phase=?",
+            (PROTOCOLE_VERSION, phase)).fetchone()[0]
         banque = _banque_validee(cur)
         generees = _combinaisons_generees(rotation)
 
@@ -694,10 +739,10 @@ def creer_session_exp(participant_id: int, user_agent: str = "") -> Dict:
             INSERT INTO exp_sessions
             (participant_id, code_session, protocole, nb_questions_cible,
              date_debut, statut, jeton, protocole_version, numero_rotation,
-             user_agent)
-            VALUES (?,?,?,?,?,'en_cours',?,?,?,?)
+             user_agent, phase)
+            VALUES (?,?,?,?,?,'en_cours',?,?,?,?,?)
         """, (participant_id, code, "v2", len(plan), _now(), jeton,
-              PROTOCOLE_VERSION, rotation, (user_agent or "")[:300]))
+              PROTOCOLE_VERSION, rotation, (user_agent or "")[:300], phase))
         sid = cur.lastrowid
         cur.executemany("""
             INSERT INTO exp_session_items
@@ -1111,6 +1156,9 @@ def exporter_reponses_v2_csv() -> str:
     rows = conn.execute("""
         SELECT p.code_anonyme, p.niveau_etudes, p.etablissement,
                s.code_session, s.statut AS statut_session, s.numero_rotation,
+               s.phase, EXISTS (SELECT 1 FROM exp_sessions sp
+                   WHERE sp.participant_id = p.id AND sp.phase = 'pilote'
+                     AND sp.protocole_version IS NOT NULL) AS participant_pilote,
                r.numero_question AS rang, i.code_item, r.source,
                r.objectif_code, r.mode_bloom, i.niveau_complexite,
                i.structure_syntaxique, i.nb_propositions, i.nb_connecteurs,
@@ -1127,11 +1175,12 @@ def exporter_reponses_v2_csv() -> str:
         JOIN exp_participants p ON p.id = r.participant_id
         LEFT JOIN exp_items i   ON i.id = r.item_id
         WHERE r.protocole_version IS NOT NULL
-        ORDER BY p.code_anonyme, r.numero_question
+        ORDER BY s.phase DESC, p.code_anonyme, r.numero_question
     """).fetchall()
     conn.close()
     entetes = ["code_anonyme", "niveau_etudes", "etablissement",
                "code_session", "statut_session", "numero_rotation",
+               "phase", "participant_pilote",
                "rang", "code_item", "source", "objectif_code", "mode_bloom",
                "niveau_complexite", "structure_syntaxique",
                "nb_propositions", "nb_connecteurs", "nb_quantificateurs",
@@ -1153,6 +1202,7 @@ def exporter_reponses_v2_csv() -> str:
         b = json.loads(r["ert_b_detail_json"] or "{}") or {}
         return [r["code_anonyme"], r["niveau_etudes"], r["etablissement"],
                 r["code_session"], r["statut_session"], r["numero_rotation"],
+                r["phase"], int(r["participant_pilote"]),
                 r["rang"], r["code_item"], r["source"], r["objectif_code"],
                 r["mode_bloom"], r["niveau_complexite"],
                 r["structure_syntaxique"], r["nb_propositions"],
@@ -1218,6 +1268,10 @@ def exporter_eval_qualitative_csv(protocole: str = PROTOCOLE_VERSION) -> str:
     params = (protocole,) if protocole else ()
     rows = conn.execute(f"""
         SELECT p.code_anonyme, p.niveau_etudes, p.etablissement,
+               s.code_session, s.phase,
+               EXISTS (SELECT 1 FROM exp_sessions sp
+                   WHERE sp.participant_id = p.id AND sp.phase = 'pilote'
+                     AND sp.protocole_version IS NOT NULL) AS participant_pilote,
                e.grammaticalite, e.naturalite, e.clarte,
                e.plausibilite_dist, e.pertinence_obj, e.alignement_bloom,
                e.acceptabilite, e.utilite_apprentissage,
@@ -1225,11 +1279,13 @@ def exporter_eval_qualitative_csv(protocole: str = PROTOCOLE_VERSION) -> str:
                e.score_acceptabilite, e.score_global, e.commentaire
         FROM exp_eval_qualitative e
         JOIN exp_participants p ON e.participant_id = p.id
+        LEFT JOIN exp_sessions s ON e.session_id = s.id
         WHERE {filtre}
         ORDER BY e.date_eval
     """, params).fetchall()
     conn.close()
     return _csv(["code_anonyme", "niveau_etudes", "etablissement",
+                 "code_session", "phase", "participant_pilote",
                  "grammaticalite", "naturalite", "clarte",
                  "plausibilite_distracteurs", "pertinence_objectif",
                  "alignement_bloom", "acceptabilite", "utilite_apprentissage",
@@ -1295,12 +1351,18 @@ def get_stats_experimentation() -> Dict:
         "protocole": PROTOCOLE_VERSION,
         "nb_participants": cur.execute(
             "SELECT COUNT(*) FROM exp_participants").fetchone()[0],
+        "phase": phase_courante(cur),
         "sessions_v2": {r["statut"]: r["n"] for r in cur.execute("""
             SELECT statut, COUNT(*) n FROM exp_sessions
-            WHERE protocole_version=? GROUP BY statut""", (PROTOCOLE_VERSION,))},
-        "nb_reponses_v2": cur.execute(
-            "SELECT COUNT(*) FROM exp_reponses WHERE protocole_version=?",
-            (PROTOCOLE_VERSION,)).fetchone()[0],
+            WHERE protocole_version=? AND phase=? GROUP BY statut""",
+            (PROTOCOLE_VERSION, phase_courante(cur)))},
+        "sessions_par_phase": {f'{r["phase"]}/{r["statut"]}': r["n"] for r in cur.execute("""
+            SELECT phase, statut, COUNT(*) n FROM exp_sessions
+            WHERE protocole_version=? GROUP BY phase, statut""", (PROTOCOLE_VERSION,))},
+        "nb_reponses_v2": cur.execute("""
+            SELECT COUNT(*) FROM exp_reponses r JOIN exp_sessions s ON s.id=r.session_id
+            WHERE r.protocole_version=? AND s.phase=?""",
+            (PROTOCOLE_VERSION, phase_courante(cur))).fetchone()[0],
         "nb_reponses_v1": cur.execute(
             "SELECT COUNT(*) FROM exp_reponses WHERE protocole_version IS NULL"
         ).fetchone()[0],
