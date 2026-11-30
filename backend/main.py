@@ -80,6 +80,7 @@ from experimentation import (
     exporter_eval_qualitative_csv,
     generer_banque_candidats, exporter_banque_csv,
     importer_validation_banque, etat_banque, lire_fiche_relecture,
+    phase_courante, changer_phase, PHASES,
     get_stats_experimentation,
     CONSENTEMENT_VERSION,
 )
@@ -1108,6 +1109,23 @@ async def route_exp_banque_validation_csv(request: Request,
     except ValueError as e:
         raise HTTPException(400, str(e))
     return importer_validation_banque(lignes)
+
+class ChoixPhase(BaseModel):
+    phase: str
+
+@app.get("/api/exp/phase")
+def route_exp_phase(authorization: Optional[str] = Header(None)):
+    _verifier_admin(authorization)
+    return {"phase": phase_courante(), "phases": list(PHASES)}
+
+@app.post("/api/exp/phase")
+def route_exp_changer_phase(d: ChoixPhase, authorization: Optional[str] = Header(None)):
+    """Pilote ou collecte : chaque phase a ses propres sessions."""
+    _verifier_admin(authorization)
+    r = changer_phase(d.phase)
+    if not r.get("success"):
+        raise HTTPException(400, r.get("error"))
+    return r
 
 @app.get("/api/exp/banque/etat")
 def route_exp_banque_etat(authorization: Optional[str] = Header(None)):
