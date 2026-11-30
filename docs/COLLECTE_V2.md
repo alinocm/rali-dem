@@ -78,6 +78,15 @@ Une session passe à « terminee » dès la 30e réponse, même si le questionna
 n'est pas rempli. L'étudiant qui revient avec son e-mail est alors conduit au
 questionnaire.
 
+## Alerte sur les réponses très rapides (décision du 30/11/2026)
+
+Après 3 réponses consécutives données en moins de 3 secondes de temps actif,
+l'étudiant voit, entre deux questions, l'écran « Prenez le temps de lire ». Le
+chronomètre de la question suivante ne démarre qu'après la fermeture de ce
+message. Le compte repart à zéro après chaque alerte. La réponse qui a déclenché
+l'alerte porte `alerte_rapide = 1` dans l'export. Seuil et nombre :
+`SEUIL_RAPIDE_S` et `NB_RAPIDES_ALERTE` dans `backend/experimentation.py`.
+
 ## Exports (administrateur)
 
 | Route | Contenu |
