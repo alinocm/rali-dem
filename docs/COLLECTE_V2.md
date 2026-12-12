@@ -39,6 +39,10 @@ tables au démarrage du serveur, sans toucher aux données de 2026.
 3. **Sécurité** : définir la variable `RALI_SECRET_KEY` sur Railway (longue
    valeur aléatoire), puis changer le mot de passe administrateur avec le
    bouton « Changer mon mot de passe » sous le nom de l'utilisateur connecté.
+   Le code ne contient aucun mot de passe par défaut : sur une base vide, le
+   compte `admin@rali-dem.cm` n'est créé que si la variable
+   `RALI_ADMIN_PASSWORD` (12 caractères au moins) est définie sur Railway.
+   La route `/api/diagnostic` est réservée à l'administrateur connecté.
 4. **Banque d'items** : la préparer et la faire valider (ci-dessous).
 5. **Pilote** : faire passer 10 à 15 étudiants, puis vérifier l'export.
 
