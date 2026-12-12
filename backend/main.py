@@ -199,25 +199,10 @@ def startup():
         ).fetchone()[0]
         conn.close()
         if nb == 0:
-            print("[RALI-DEM] [WARN]  Aucun admin -- recreation forcee")
-            from auth import init_tables_auth as _init_auth
-            import sqlite3 as _sq, secrets as _sec, hashlib as _hl
-            from datetime import datetime as _dt, timezone as _tz
-            conn2 = _sq.connect(db_path)
-            sel = _sec.token_hex(32)
-            h   = _hl.sha256(("Admin2026!" + sel).encode()).hexdigest()
-            now = _dt.now(_tz.utc).isoformat()
-            conn2.execute("""
-                INSERT OR IGNORE INTO utilisateurs
-                    (nom, prenom, email, mot_de_passe, sel, niveau,
-                     institution, role, actif, date_creation)
-                VALUES (?,?,?,?,?,?,?,?,1,?)
-            """, ("Admin","RALI-DEM","admin@rali-dem.cm",
-                  h, sel, "Doctorat",
-                  "Universite de Yaounde I","administrateur", now))
-            conn2.commit()
-            conn2.close()
-            print("[RALI-DEM] [OK] Compte admin cree : admin@rali-dem.cm / Admin2026!")
+            # Le compte est cree par init_tables_auth() a partir de
+            # RALI_ADMIN_PASSWORD ; aucun mot de passe par defaut ici.
+            print("[RALI-DEM] [WARN]  Aucun administrateur : definir "
+                  "RALI_ADMIN_PASSWORD puis redemarrer")
         else:
             print(f"[RALI-DEM] [OK] Admin present ({nb} compte(s))")
     except Exception as e:
@@ -227,8 +212,10 @@ def startup():
 
 
 @app.get("/api/diagnostic")
-def diagnostic():
-    """Route de diagnostic -- verifier l'etat de la BD en ligne."""
+def diagnostic(authorization: Optional[str] = Header(None)):
+    """Route de diagnostic -- verifier l'etat de la BD en ligne.
+    Reservee a l'administrateur connecte."""
+    _verifier_admin(authorization)
     import sqlite3
     db_path = os.environ.get("RALI_DB_PATH", "inconnu")
     try:
@@ -250,45 +237,6 @@ def diagnostic():
         }
     except Exception as e:
         return {"error": str(e), "db_path": db_path}
-
-
-@app.post("/api/diagnostic/creer_admin")
-def creer_admin_force():
-    """Force la creation du compte admin si absent.
-    A appeler une seule fois apres le premier deploiement.
-    """
-    import sqlite3, secrets, hashlib
-    db_path = os.environ.get("RALI_DB_PATH", "inconnu")
-    try:
-        conn = sqlite3.connect(db_path)
-        exist = conn.execute(
-            "SELECT id FROM utilisateurs WHERE email='admin@rali-dem.cm'"
-        ).fetchone()
-        if exist:
-            conn.close()
-            return {"message": "Compte admin deja existant", "id": exist[0]}
-
-        # Creer le compte admin
-        sel = secrets.token_hex(32)
-        mdp = "Admin2026!"
-        h   = hashlib.sha256((mdp + sel).encode()).hexdigest()
-        from datetime import datetime, timezone
-        now = datetime.now(timezone.utc).isoformat()
-        conn.execute("""
-            INSERT INTO utilisateurs
-                (nom, prenom, email, mot_de_passe, sel, niveau,
-                 institution, role, actif, date_creation)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
-        """, ("Admin", "RALI-DEM", "admin@rali-dem.cm", h, sel,
-              "Doctorat", "Universite de Yaounde I",
-              "administrateur", now))
-        conn.commit()
-        conn.close()
-        return {"message": "Compte admin cree avec succes",
-                "email": "admin@rali-dem.cm",
-                "mot_de_passe": "Admin2026!"}
-    except Exception as e:
-        return {"error": str(e)}
 
 
 # =============================================================

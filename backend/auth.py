@@ -7,7 +7,8 @@
 #   • Clé secrète via variable d'environnement RALI_SECRET_KEY
 #
 # Rôles : apprenant | enseignant | administrateur
-# Compte admin par défaut : admin@rali-dem.cm / Admin2026!
+# Compte admin initial : admin@rali-dem.cm, mot de passe pris dans
+# la variable d'environnement RALI_ADMIN_PASSWORD (aucun par défaut)
 # ─────────────────────────────────────────────────────────────
 
 import os
@@ -85,8 +86,16 @@ def _creer_admin_si_absent(conn):
         "SELECT id FROM utilisateurs WHERE role = 'administrateur'"
     ).fetchone()
     if not exist:
+        # Aucun mot de passe par defaut dans le code : le premier compte
+        # administrateur n'est cree que si RALI_ADMIN_PASSWORD est defini.
+        mdp = os.environ.get("RALI_ADMIN_PASSWORD", "")
+        if len(mdp) < 12:
+            print("[AUTH] Aucun compte administrateur : definir "
+                  "RALI_ADMIN_PASSWORD (12 caracteres au moins) puis "
+                  "redemarrer pour le creer.")
+            return
         sel  = secrets.token_hex(32)
-        h    = _hasher_mdp("Admin2026!", sel)
+        h    = _hasher_mdp(mdp, sel)
         cur.execute("""
             INSERT INTO utilisateurs
                 (nom, prenom, email, mot_de_passe, sel, niveau,
@@ -96,7 +105,8 @@ def _creer_admin_si_absent(conn):
               "Doctorat", "Université de Yaoundé I",
               "administrateur", _maintenant()))
         conn.commit()
-        print("[AUTH] Compte admin créé : admin@rali-dem.cm / Admin2026!")
+        print("[AUTH] Compte administrateur cree : admin@rali-dem.cm "
+              "(mot de passe : variable RALI_ADMIN_PASSWORD)")
 
 
 # ═════════════════════════════════════════════════════════════
@@ -453,7 +463,7 @@ if __name__ == "__main__":
     connecter("jean@test.cm","Nouveau2026!")
     print("8. Changement MDP ✅")
 
-    admin = connecter("admin@rali-dem.cm","Admin2026!")
+    admin = connecter("admin@rali-dem.cm", os.environ["RALI_ADMIN_PASSWORD"])
     print(f"9. Admin ✅ — rôle: {admin['role']}")
 
     users = get_tous_utilisateurs()
