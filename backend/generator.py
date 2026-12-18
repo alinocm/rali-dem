@@ -626,22 +626,27 @@ def _nettoyer_options(reponse: str, dist: list):
 # GÉNÉRATEUR PRINCIPAL
 # ═════════════════════════════════════════════════════════════
 
+# Structure syntaxique des propositions réellement produites par chaque
+# gabarit. NEG_SIMPLE et MORGAN tirent leur structure parmi les cinq
+# (_svc_choisir) : le gabarit renvoie alors la structure tirée dans
+# meta["structure"], qui remplace l'étiquette ci-dessous. VVER et TVER
+# portent sur des variables P et Q sans phrase : SYMBOLIQUE.
 GABARITS = {
     "PROP":       [{"type":"prop",        "structure":"SVO"}],
-    "VVER":       [{"type":"vver",        "structure":"SVO"}],
-    "TVER":       [{"type":"tver",        "structure":"SVO"}],
-    "NEG_SIMPLE": [{"type":"neg_simple",  "structure":"SVO"}],
+    "VVER":       [{"type":"vver",        "structure":"SYMBOLIQUE"}],
+    "TVER":       [{"type":"tver",        "structure":"SYMBOLIQUE"}],
+    "NEG_SIMPLE": [{"type":"neg_simple",  "structure":"VARIABLE"}],
     "CONN_ID":    [{"type":"conn_id",     "structure":"SVO"}],
     "CONN_TRAD":  [{"type":"conn_trad",   "structure":"SVO"}],
     "CONN_INV":   [{"type":"conn_inv",    "structure":"SVO"}],
-    "IMP":        [{"type":"imp",         "structure":"SVI"}],
+    "IMP":        [{"type":"imp",         "structure":"SVO"}],
     "EQUIV":      [{"type":"equiv",       "structure":"SVO"}],
-    "MORGAN":     [{"type":"morgan",      "structure":"SVO"}],
+    "MORGAN":     [{"type":"morgan",      "structure":"VARIABLE"}],
     "NEG_COMP":   [{"type":"neg_comp",    "structure":"SVO"}],
-    "NEG_IMP":    [{"type":"neg_imp",     "structure":"SVI"}],
-    "QUANT_TRAD": [{"type":"quant_trad",  "structure":"EVENT"}],
-    "NEG_QUANT":  [{"type":"neg_quant",   "structure":"EVENT"}],
-    "CONTRAP":    [{"type":"contrap",     "structure":"SVI"}],
+    "NEG_IMP":    [{"type":"neg_imp",     "structure":"SVO"}],
+    "QUANT_TRAD": [{"type":"quant_trad",  "structure":"SVO"}],
+    "NEG_QUANT":  [{"type":"neg_quant",   "structure":"SVO"}],
+    "CONTRAP":    [{"type":"contrap",     "structure":"SVO"}],
 }
 
 
@@ -747,7 +752,7 @@ def _construire(g, code, bloom, params):
         "prop_a":              prop_a,
         "params_version":      PARAMS_VERSION,
         # Variables structurelles (vraies valeurs, jamais réécrites)
-        "structure_syntaxique":g.get("structure", "SVO"),
+        "structure_syntaxique":meta.get("structure", g.get("structure", "SVO")),
         "nb_propositions":     variables["nb_propositions"],
         "nb_connecteurs":      variables["nb_connecteurs"],
         "nb_quantificateurs":  variables["nb_quantificateurs"],
@@ -1041,6 +1046,7 @@ def _neg_simple(params, bloom):
     meta = {"nb_propositions":1,"nb_connecteurs":0,
             "nb_negations":0,"profondeur_logique":0}
     meta["prop_a"] = _p_simple()
+    meta["structure"] = struct
     return enonce, reponse, dist[:3], meta
 
 
@@ -1435,8 +1441,8 @@ def _equiv(params, bloom):
 
 def _morgan(params, bloom):
     """MORGAN — Lois de De Morgan."""
-    s1,v1,c1,_ = _svc_choisir()
-    s2,v2,c2,_ = _svc_choisir()
+    s1,v1,c1,st1 = _svc_choisir()
+    s2,v2,c2,st2 = _svc_choisir()
     S1   = s1.capitalize()
     conn = random.choice(["ET","OU"])
     ln   = CONNECTEURS[conn]["ln"]
@@ -1496,6 +1502,7 @@ def _morgan(params, bloom):
     meta = {"nb_propositions":2,"nb_connecteurs":1,
             "nb_negations":0,"profondeur_logique":0}
     meta["prop_a"] = _p_compose(conn)
+    meta["structure"] = st1 if st1 == st2 else f"{st1}+{st2}"
     return enonce, reponse, dist[:3], meta
 
 

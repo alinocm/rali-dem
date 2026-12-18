@@ -125,3 +125,23 @@ principale ».**
 
 Les coefficients des deux formules sont dans `backend/calculator.py`
 (`PARAMS_VERSION`) et ne doivent pas être modifiés pendant une collecte.
+
+## Étiquette `structure_syntaxique` (correction du 18/12/2026)
+
+Le champ `structure_syntaxique` reprenait l'étiquette fixe du gabarit, qui ne
+correspondait pas toujours aux phrases produites :
+
+- IMP, NEG_IMP et CONTRAP étaient étiquetés SVI, QUANT_TRAD et NEG_QUANT
+  EVENT, alors que leurs propositions sont construites en SVO ;
+- NEG_SIMPLE et MORGAN étaient étiquetés SVO, alors qu'ils tirent leur
+  structure parmi les cinq ;
+- VVER et TVER étaient étiquetés SVO, alors qu'ils portent sur P et Q.
+
+Désormais : `SVO` pour les objectifs en SVO, `SYMBOLIQUE` pour VVER et TVER,
+et la structure réellement tirée pour NEG_SIMPLE et MORGAN (`SVP`, `EVENT`…,
+ou `SVO+SVI` quand P et Q n'ont pas la même structure).
+
+Les items déjà enregistrés gardent l'ancienne étiquette. La colonne
+`structure_syntaxique` des exports de la collecte de décembre 2026 n'est donc
+pas fiable et ne doit pas être utilisée telle quelle ; aucune analyse de la
+thèse ne s'appuie sur elle.
