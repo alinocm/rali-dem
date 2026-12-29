@@ -39,7 +39,24 @@ os.environ["RALI_DB_PATH"] = os.path.join(DB_DIR, "rali_dem.db")
 
 # -- Imports modules RALI-DEM ----------------------------------
 from database  import init_database, get_all_objectifs
-from generator import generer_question, reset_session
+from generator import generer_question, reset_session, EtatGeneration
+from collections import OrderedDict
+
+# États de génération des parcours adaptatifs, un par session
+# (historique des empreintes, distracteurs proposés, réserve VVER/TVER).
+_ETATS_ADAPTATIFS: "OrderedDict[int, EtatGeneration]" = OrderedDict()
+_MAX_ETATS_ADAPTATIFS = 1000
+
+def _etat_adaptatif(session_id: int) -> EtatGeneration:
+    etat = _ETATS_ADAPTATIFS.get(session_id)
+    if etat is None:
+        etat = EtatGeneration()
+        _ETATS_ADAPTATIFS[session_id] = etat
+        while len(_ETATS_ADAPTATIFS) > _MAX_ETATS_ADAPTATIFS:
+            _ETATS_ADAPTATIFS.popitem(last=False)
+    else:
+        _ETATS_ADAPTATIFS.move_to_end(session_id)
+    return etat
 from corrector import corriger
 from adaptive  import (init_tables_adaptatives,
                creer_session, enregistrer_reponse, get_session)
@@ -248,6 +265,7 @@ class DemandeQuestion(BaseModel):
     mode_bloom:        str = "comprehension"
     niveau_complexite: str = "moyen"
     sauvegarder:       bool = False
+    session_adaptative: Optional[int] = None   # parcours adaptatif en cours
 
 class DemandeCorrection(BaseModel):
     objectif_code:     str
@@ -436,7 +454,10 @@ def route_statistiques_alias(authorization: Optional[str] = Header(None)):
 @app.post("/api/generer")
 def route_generer(d: DemandeQuestion):
     try:
-        q = generer_question(d.objectif_code, d.mode_bloom, d.niveau_complexite)
+        etat = (_etat_adaptatif(d.session_adaptative)
+                if d.session_adaptative is not None else None)
+        q = generer_question(d.objectif_code, d.mode_bloom, d.niveau_complexite,
+                             etat=etat)
         if not q:
             raise HTTPException(500, "Impossible de generer une question.")
         return q
@@ -481,7 +502,6 @@ def route_rapport(apprenant: str = "",
 
 @app.post("/api/adaptive/session")
 def route_creer_session(d: DemandeSession):
-    reset_session()
     return creer_session(d.objectif_code, d.mode_bloom,
                          d.apprenant, d.niveau_depart)
 
@@ -508,7 +528,6 @@ def route_terminer_session(session_id: int):
 
 @app.post("/api/examen/creer")
 def route_creer_examen(d: DemandeExamen):
-    reset_session()
     if d.bareme not in ("fixe", "score"):
         raise HTTPException(400, "Barème inconnu : utiliser « fixe » ou « score ».")
     return creer_examen(d.objectifs, d.mode_bloom, d.niveau,

@@ -136,10 +136,14 @@ def creer_examen(
     # Import local pour éviter les dépendances circulaires
     import sys
     sys.path.insert(0, os.path.dirname(__file__))
-    from generator import generer_question
+    from generator import generer_question, EtatGeneration
 
     if bareme not in BAREMES:
         raise ValueError(f"Barème inconnu : {bareme!r} (attendu : {', '.join(BAREMES)}).")
+
+    # État de génération propre à cet examen : historique des empreintes,
+    # distracteurs déjà proposés et réserve des cas VVER/TVER.
+    etat = EtatGeneration()
 
     questions_generees = []
     temps_total = 0.0
@@ -153,7 +157,9 @@ def creer_examen(
         obj = objectifs[i % len(objectifs)]
         i += 1
         try:
-            q = generer_question(obj, mode_bloom, niveau)
+            q = generer_question(obj, mode_bloom, niveau, etat=etat)
+            if q is None:
+                continue
 
             # Temps accordé = ERT × marge
             temps_accorde = round(q["ert_secondes"] * MARGE_TEMPS, 1)
