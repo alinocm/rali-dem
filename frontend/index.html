@@ -692,6 +692,13 @@
                 </select>
               </div>
               <div class="form-row">
+                <label>Barème</label>
+                <select id="exam-bareme">
+                  <option value="fixe" selected>10 points par question</option>
+                  <option value="score">Points selon le score de la question</option>
+                </select>
+              </div>
+              <div class="form-row">
                 <label>Nombre de questions</label>
                 <input type="number" id="exam-nb" value="5" min="1" max="20" />
               </div>
@@ -1519,6 +1526,7 @@ async function demarrerExamen() {
       nb_questions: parseInt($("exam-nb").value)||5,
       apprenant:    $("exam-apprenant").value||"Apprenant",
       titre:        $("exam-titre").value||"Examen RALI-DEM",
+      bareme:       $("exam-bareme").value,
     })
 
     // Créer session tracking examen si connecté

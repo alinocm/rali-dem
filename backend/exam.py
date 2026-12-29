@@ -21,8 +21,24 @@ MARGE_TEMPS = 1.5   # l'apprenant a 1.5× l'ERT estimé
 # Pénalité de score pour dépassement du temps (par seconde)
 PENALITE_TEMPS = 0.05
 
-# Score maximum par question
+# Score maximum par question (barème fixe, comportement par défaut)
 SCORE_MAX_QUESTION = 10.0
+
+# Barèmes disponibles :
+#   "fixe"  : chaque question vaut SCORE_MAX_QUESTION points ;
+#   "score" : chaque question vaut son score de complexité
+#             (score_pedagogique, de 1 à 10, calculé à partir d'ERT-B).
+BAREMES = ("fixe", "score")
+
+
+def points_question(q: dict, bareme: str = "fixe") -> float:
+    """Points attribués à une question selon le barème choisi."""
+    if bareme == "score":
+        try:
+            return round(float(q["score_pedagogique"]), 1)
+        except (KeyError, TypeError, ValueError):
+            return SCORE_MAX_QUESTION
+    return SCORE_MAX_QUESTION
 
 
 # ─────────────────────────────────────────────────────────────
@@ -48,6 +64,7 @@ def init_tables_examen():
             score_obtenu    REAL    NOT NULL DEFAULT 0,
             score_max       REAL    NOT NULL DEFAULT 0,
             taux_reussite   REAL    NOT NULL DEFAULT 0,
+            bareme          TEXT    NOT NULL DEFAULT "fixe",
             statut          TEXT    NOT NULL DEFAULT "en_cours",
             date_debut      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             date_fin        TIMESTAMP
@@ -75,6 +92,11 @@ def init_tables_examen():
         )
     ''')
 
+    # Migration : bases créées avant l'ajout du barème
+    colonnes = [r[1] for r in cursor.execute("PRAGMA table_info(examens)")]
+    if "bareme" not in colonnes:
+        cursor.execute('ALTER TABLE examens ADD COLUMN bareme TEXT NOT NULL DEFAULT "fixe"')
+
     conn.commit()
     conn.close()
 
@@ -90,6 +112,7 @@ def creer_examen(
     nb_questions: int  = 10,
     apprenant:    str  = "anonyme",
     titre:        str  = "Examen RALI-DEM",
+    bareme:       str  = "fixe",
 ) -> dict:
     """
     Génère un examen complet avec N questions.
@@ -103,6 +126,8 @@ def creer_examen(
     nb_questions : nombre total de questions
     apprenant    : identifiant de l'apprenant
     titre        : titre de l'examen
+    bareme       : "fixe" (10 points par question) ou "score"
+                   (points = score de complexité de la question)
 
     Retourne
     --------
@@ -112,6 +137,9 @@ def creer_examen(
     import sys
     sys.path.insert(0, os.path.dirname(__file__))
     from generator import generer_question
+
+    if bareme not in BAREMES:
+        raise ValueError(f"Barème inconnu : {bareme!r} (attendu : {', '.join(BAREMES)}).")
 
     questions_generees = []
     temps_total = 0.0
@@ -130,7 +158,8 @@ def creer_examen(
             # Temps accordé = ERT × marge
             temps_accorde = round(q["ert_secondes"] * MARGE_TEMPS, 1)
             temps_total  += temps_accorde
-            score_max_total += SCORE_MAX_QUESTION
+            points        = points_question(q, bareme)
+            score_max_total += points
 
             questions_generees.append({
                 "numero":          len(questions_generees) + 1,
@@ -140,7 +169,8 @@ def creer_examen(
                 "distracteurs":    q["distracteurs"],
                 "ert_secondes":    q["ert_secondes"],
                 "temps_accorde_s": temps_accorde,
-                "score_max":       SCORE_MAX_QUESTION,
+                "score_pedagogique": q.get("score_pedagogique"),
+                "score_max":       points,
             })
         except Exception:
             continue
@@ -153,8 +183,8 @@ def creer_examen(
     cursor.execute('''
         INSERT INTO examens
         (apprenant, titre, objectifs, mode_bloom, niveau,
-         nb_questions, temps_total_s, score_max)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         nb_questions, temps_total_s, score_max, bareme)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''', (
         apprenant, titre,
         json.dumps(objectifs),
@@ -162,6 +192,7 @@ def creer_examen(
         len(questions_generees),
         round(temps_total, 1),
         score_max_total,
+        bareme,
     ))
     examen_id = cursor.lastrowid
 
@@ -194,7 +225,8 @@ def creer_examen(
         "nb_questions": len(questions_generees),
         "temps_total_s": round(temps_total, 1),
         "temps_total_min": round(temps_total / 60, 1),
-        "score_max":    score_max_total,
+        "score_max":    round(score_max_total, 1),
+        "bareme":       bareme,
         "questions":    questions_generees,
         "statut":       "en_cours",
         "message":      (
@@ -237,6 +269,7 @@ def soumettre_reponse(
     reponse_correcte = q["reponse_correcte"]
     temps_accorde    = q["temps_accorde_s"]
     ert              = q["ert_secondes"]
+    score_max_q      = q["score_max"] if q.get("score_max") is not None else SCORE_MAX_QUESTION
 
     # Évaluation
     est_correct = (
@@ -246,11 +279,12 @@ def soumettre_reponse(
 
     # Calcul du score avec pénalité temporelle
     if est_correct:
-        score_base = SCORE_MAX_QUESTION
-        # Pénalité si dépassement du temps accordé
+        score_base = score_max_q
+        # Pénalité si dépassement du temps accordé, proportionnelle aux
+        # points de la question (0,05 point par seconde pour 10 points)
         if temps_reponse_s > temps_accorde:
             depassement    = temps_reponse_s - temps_accorde
-            penalite       = round(depassement * PENALITE_TEMPS, 2)
+            penalite       = round(depassement * PENALITE_TEMPS * score_base / SCORE_MAX_QUESTION, 2)
             penalite       = min(penalite, score_base * 0.5)  # max 50% de pénalité
             score_obtenu   = round(max(score_base - penalite, score_base * 0.5), 2)
         else:
@@ -298,7 +332,7 @@ def soumettre_reponse(
         "reponse_correcte":  reponse_correcte,
         "reponse_apprenant": reponse_apprenant,
         "score_obtenu":      score_obtenu,
-        "score_max":         SCORE_MAX_QUESTION,
+        "score_max":         score_max_q,
         "penalite_temps":    penalite,
         "temps_reponse_s":   temps_reponse_s,
         "temps_accorde_s":   temps_accorde,
@@ -335,7 +369,7 @@ def get_bulletin(examen_id: int) -> dict:
     nb_repondues = sum(1 for q in questions if q["reponse_apprenant"] is not None)
     nb_correctes = sum(1 for q in questions if q.get("est_correct") == 1)
     score_total  = sum(q.get("score_obtenu", 0) for q in questions)
-    score_max    = examen["nb_questions"] * SCORE_MAX_QUESTION
+    score_max    = round(sum(q.get("score_max") or SCORE_MAX_QUESTION for q in questions), 1)
     taux         = round((nb_correctes / nb_repondues * 100), 1) if nb_repondues > 0 else 0
     note_sur_20  = round((score_total / score_max) * 20, 2) if score_max > 0 else 0
 
@@ -403,6 +437,7 @@ def get_bulletin(examen_id: int) -> dict:
         "nb_correctes":    nb_correctes,
         "score_obtenu":    round(score_total, 2),
         "score_max":       score_max,
+        "bareme":          examen.get("bareme", "fixe"),
         "note_sur_20":     note_sur_20,
         "taux_reussite":   taux,
         "mention":         mention,
