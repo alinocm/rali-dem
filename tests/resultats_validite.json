@@ -1,0 +1,103 @@
+{
+ "N": 2000,
+ "sessions_simulees": 2000,
+ "echecs_sessions": 0,
+ "par_objectif": {
+  "PROP|comprehension": {
+   "generees": 2000
+  },
+  "PROP|analyse": {
+   "generees": 2000
+  },
+  "VVER|comprehension": {
+   "generees": 2000,
+   "oracle": 2000
+  },
+  "VVER|analyse": {
+   "generees": 2000,
+   "oracle": 2000
+  },
+  "TVER|comprehension": {
+   "generees": 2000,
+   "oracle": 2000
+  },
+  "TVER|analyse": {
+   "generees": 2000,
+   "oracle": 2000
+  },
+  "NEG_SIMPLE|comprehension": {
+   "generees": 2000
+  },
+  "NEG_SIMPLE|analyse": {
+   "generees": 2000
+  },
+  "CONN_ID|comprehension": {
+   "generees": 2000
+  },
+  "CONN_ID|analyse": {
+   "generees": 2000
+  },
+  "CONN_TRAD|comprehension": {
+   "generees": 2000
+  },
+  "CONN_TRAD|analyse": {
+   "generees": 2000
+  },
+  "CONN_INV|comprehension": {
+   "generees": 2000
+  },
+  "CONN_INV|analyse": {
+   "generees": 2000
+  },
+  "IMP|comprehension": {
+   "generees": 2000,
+   "oracle": 2000
+  },
+  "IMP|analyse": {
+   "generees": 2000
+  },
+  "EQUIV|comprehension": {
+   "generees": 2000
+  },
+  "EQUIV|analyse": {
+   "generees": 2000
+  },
+  "MORGAN|comprehension": {
+   "generees": 2000
+  },
+  "MORGAN|analyse": {
+   "generees": 2000
+  },
+  "NEG_COMP|comprehension": {
+   "generees": 2000
+  },
+  "NEG_COMP|analyse": {
+   "generees": 2000
+  },
+  "NEG_IMP|comprehension": {
+   "generees": 2000
+  },
+  "NEG_IMP|analyse": {
+   "generees": 2000
+  },
+  "QUANT_TRAD|comprehension": {
+   "generees": 2000
+  },
+  "QUANT_TRAD|analyse": {
+   "generees": 2000
+  },
+  "NEG_QUANT|comprehension": {
+   "generees": 2000
+  },
+  "NEG_QUANT|analyse": {
+   "generees": 2000
+  },
+  "CONTRAP|comprehension": {
+   "generees": 2000
+  },
+  "CONTRAP|analyse": {
+   "generees": 2000
+  }
+ },
+ "exemples": {}
+}
