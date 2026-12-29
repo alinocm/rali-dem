@@ -667,6 +667,11 @@ def generer_question(objectif_code, mode_bloom="comprehension",
     _local.etat = etat
     try:
         e = _etat()
+        # Réserve VVER/TVER : chaque tentative retire un cas ; seule la
+        # question acceptée doit le consommer. On garde donc l'état de la
+        # réserve avant les tentatives et on ne retire, à la fin, que le
+        # cas de la question retenue (tirage réellement sans remise).
+        reserve_avant = list(e.pool_vver)
         dernier = None
         for _ in range(max_tentatives):
             try:
@@ -679,13 +684,31 @@ def generer_question(objectif_code, mode_bloom="comprehension",
             h = _calculer_hash(q["enonce"], q["reponse_correcte"], objectif_code)
             if h in e.historique_hash:
                 continue
-            dernier = (q, h)
-            if niveau_complexite and q["niveau_complexite"] != niveau_complexite:
-                continue
-            break
+            atteint = (not niveau_complexite or
+                       q["niveau_complexite"] == niveau_complexite)
+            # On garde le premier candidat valide comme repli (et non le
+            # dernier) : si le niveau demandé n'est jamais atteint, la
+            # question retenue est la première tentative non répétée.
+            if dernier is None or atteint:
+                dernier = (q, h)
+            if atteint:
+                break
         if dernier is None:
             return None
         q, h = dernier
+        cas = q.pop("_cas_vver", None)
+        if cas is not None:
+            if cas in reserve_avant:
+                reserve_avant.remove(cas)
+                e.pool_vver[:] = reserve_avant
+            else:   # la réserve était vide : elle a été reconstituée
+                reste = [c for c in e.pool_vver if c != cas]
+                if len(reste) < 15:
+                    reste = [(ck, vp, vq) for ck in ["ET", "OU", "IMP", "EQUIV"]
+                             for vp, vq in [("V","V"),("V","F"),("F","V"),("F","F")]
+                             if (ck, vp, vq) != cas]
+                    random.shuffle(reste)
+                e.pool_vver[:] = reste
         e.historique_hash.add(h)
         q["hash"] = h
         q["niveau_demande"] = niveau_complexite
@@ -758,6 +781,7 @@ def _construire(g, code, bloom, params):
         "nb_quantificateurs":  variables["nb_quantificateurs"],
         "nb_negations":        variables["nb_negations"],
         "profondeur_logique":  variables["profondeur_logique"],
+        "_cas_vver":           meta.get("cas_vver"),
     }
 
 # ═════════════════════════════════════════════════════════════
@@ -945,6 +969,7 @@ def _vver(params, bloom):
         rep_txt, dist = _options_valeur_justifiee(conn_key, vp, vq)
 
     meta = {"nb_propositions":2,"nb_connecteurs":1,"nb_negations":0,"profondeur_logique":1}
+    meta["cas_vver"] = (conn_key, vp, vq)
     meta["prop_a"] = _p_compose(conn_key, _p_symbole(), _p_symbole())
     return enonce, rep_txt, dist, meta
 
@@ -995,6 +1020,7 @@ def _tver(params, bloom):
             autres.remove("Q ⇒ P"); autres.insert(0, "Q ⇒ P")
         dist = [f"{k} — car {TABLES_FORMULES[k][1]}" for k in autres[:3]]
     meta = {"nb_propositions":2,"nb_connecteurs":1,"nb_negations":0,"profondeur_logique":1}
+    meta["cas_vver"] = (conn_key, vp, vq)
     meta["prop_a"] = _p_compose(conn_key, _p_symbole(), _p_symbole())
     return enonce, rep_txt, dist, meta
 
