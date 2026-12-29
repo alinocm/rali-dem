@@ -279,6 +279,7 @@ class DemandeExamen(BaseModel):
     nb_questions: int = 10
     apprenant:    str = ""
     titre:        str = "Examen RALI-DEM"
+    bareme:       str = "fixe"   # "fixe" (10 points) ou "score"
 
 class DemandeRepExamen(BaseModel):
     examen_id:         int
@@ -508,8 +509,10 @@ def route_terminer_session(session_id: int):
 @app.post("/api/examen/creer")
 def route_creer_examen(d: DemandeExamen):
     reset_session()
+    if d.bareme not in ("fixe", "score"):
+        raise HTTPException(400, "Barème inconnu : utiliser « fixe » ou « score ».")
     return creer_examen(d.objectifs, d.mode_bloom, d.niveau,
-                        d.nb_questions, d.apprenant, d.titre)
+                        d.nb_questions, d.apprenant, d.titre, d.bareme)
 
 @app.post("/api/examen/reponse")
 def route_reponse_examen(d: DemandeRepExamen):
