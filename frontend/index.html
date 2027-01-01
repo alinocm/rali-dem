@@ -61,6 +61,19 @@
       border-left-color: var(--accent);
     }
     .nav-item .icon { font-size: 18px; width: 22px; text-align: center; }
+    /* Rubrique Aide */
+    .aide-contenu { line-height: 1.6; font-size: 14px; }
+    .aide-contenu h1 { font-size: 18px; margin: 22px 0 8px; }
+    .aide-contenu h2 { font-size: 16px; margin: 18px 0 6px; }
+    .aide-contenu p { margin: 8px 0; }
+    .aide-contenu ul, .aide-contenu ol { margin: 6px 0 10px 22px; }
+    .aide-contenu figure { margin: 14px 0; text-align: center; }
+    .aide-contenu figure img { max-width: 100%; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
+    .aide-contenu figcaption, .aide-contenu caption { font-size: 12px; color: #6b7280; font-style: italic; margin: 6px 0; }
+    .aide-contenu table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13px; }
+    .aide-contenu th, .aide-contenu td { border-bottom: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; vertical-align: top; }
+    .aide-contenu th { background: #f9fafb; }
+    @media (max-width: 640px) { .aide-contenu table { font-size: 12px; } .aide-contenu figure img { width: 100% !important; } }
 
     .sidebar-footer {
       padding: 16px 20px;
@@ -427,6 +440,9 @@
         <div class="nav-item" onclick="showSection('export', this)">
           <span class="icon">📄</span> Exporter une fiche
         </div>
+        <div class="nav-item" onclick="showSection('aide', this)">
+          <span class="icon">❓</span> Aide
+        </div>
       </div>
 
       <!-- ── Nav auth (visible avant connexion) ── -->
@@ -436,6 +452,9 @@
         </div>
         <div class="nav-item" onclick="showSection('inscription', this)">
           <span class="icon">✏️</span> Inscription
+        </div>
+        <div class="nav-item" onclick="showSection('aide', this)">
+          <span class="icon">❓</span> Aide
         </div>
       </div>
     </nav>
@@ -795,6 +814,16 @@
       </section>
 
       <!-- ─────────────────────────────────────
+           SECTION : AIDE (manuel d'utilisation)
+      ───────────────────────────────────── -->
+      <section id="s-aide" class="section">
+        <div class="card">
+          <div class="card-title"><div class="dot"></div>Manuel d'utilisation</div>
+          <div id="aide-contenu" class="aide-contenu">Chargement du manuel…</div>
+        </div>
+      </section>
+
+      <!-- ─────────────────────────────────────
            SECTION : EXPORT
       ───────────────────────────────────── -->
       <section id="s-export" class="section">
@@ -964,6 +993,7 @@ function showSection(id, navEl) {
     adaptatif:"Parcours adaptatif", examen:"Mode examen",
     historique:"Mon historique", rapport:"Rapport d'erreurs",
     export:"Exporter une fiche",
+    aide:"Aide",
     "admin-stats":"Statistiques", "admin-apprenants":"Apprenants",
     "admin-experimentation":"Expérimentation", "mot-de-passe":"Mot de passe"
   };
@@ -982,6 +1012,22 @@ function showSection(id, navEl) {
   if (id === "rapport")          chargerRapport();
   if (id === "admin-stats")      chargerTableauBordAdmin();
   if (id === "admin-apprenants") chargerApprenants();
+  if (id === "aide")             chargerAide();
+}
+
+// ── Aide : charge le manuel une seule fois ───────────────────
+let aideChargee = false;
+async function chargerAide() {
+  if (aideChargee) return;
+  const zone = document.getElementById("aide-contenu");
+  try {
+    const r = await fetch("/aide");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    zone.innerHTML = await r.text();
+    aideChargee = true;
+  } catch (e) {
+    zone.textContent = "Le manuel n'a pas pu être chargé. Réessayez plus tard.";
+  }
 }
 
 function melangerTableau(arr) {

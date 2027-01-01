@@ -167,6 +167,28 @@ def route_experimentation():
 def index():
     return FileResponse(INDEX_HTML)
 
+# -- Aide : manuel d'utilisation ----------------------------------
+AIDE_DIR = os.path.join(FRONTEND_DIR, 'aide')
+
+@app.get("/aide")
+def route_aide():
+    """Contenu HTML du manuel d'utilisation (chargé dans la rubrique Aide)."""
+    chemin = os.path.join(AIDE_DIR, "aide.html")
+    if not os.path.exists(chemin):
+        raise HTTPException(404, "Manuel d'utilisation introuvable")
+    return FileResponse(chemin, media_type="text/html; charset=utf-8")
+
+@app.get("/aide/img/{nom}")
+def route_aide_image(nom: str):
+    """Captures d'écran du manuel ; seuls les fichiers du dossier aide/img sont servis."""
+    nom_sur = os.path.basename(nom)
+    if nom_sur != nom or not nom_sur.lower().endswith((".png", ".jpg", ".jpeg")):
+        raise HTTPException(404, "Image introuvable")
+    chemin = os.path.join(AIDE_DIR, "img", nom_sur)
+    if not os.path.isfile(chemin):
+        raise HTTPException(404, "Image introuvable")
+    return FileResponse(chemin)
+
 @app.on_event("startup")
 def startup():
     import sqlite3
