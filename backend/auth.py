@@ -85,6 +85,26 @@ def _creer_admin_si_absent(conn):
     exist = cur.execute(
         "SELECT id FROM utilisateurs WHERE role = 'administrateur'"
     ).fetchone()
+    if exist and os.environ.get("RALI_ADMIN_RESET", "") == "1":
+        # Reinitialisation volontaire : l'administrateur du projet Railway
+        # definit RALI_ADMIN_RESET=1 et un nouveau RALI_ADMIN_PASSWORD,
+        # redemarre, puis retire RALI_ADMIN_RESET. Le mot de passe n'est
+        # jamais affiche dans les journaux.
+        mdp = os.environ.get("RALI_ADMIN_PASSWORD", "")
+        if len(mdp) < 12:
+            print("[AUTH] RALI_ADMIN_RESET=1 ignore : RALI_ADMIN_PASSWORD "
+                  "doit compter 12 caracteres au moins.")
+        else:
+            sel = secrets.token_hex(32)
+            cur.execute(
+                "UPDATE utilisateurs SET mot_de_passe=?, sel=?, actif=1 "
+                "WHERE id=?",
+                (_hasher_mdp(mdp, sel), sel, exist[0]))
+            conn.commit()
+            email = cur.execute("SELECT email FROM utilisateurs WHERE id=?",
+                                (exist[0],)).fetchone()[0]
+            print(f"[AUTH] Mot de passe administrateur reinitialise pour "
+                  f"{email}. Retirez maintenant RALI_ADMIN_RESET.")
     if not exist:
         # Aucun mot de passe par defaut dans le code : le premier compte
         # administrateur n'est cree que si RALI_ADMIN_PASSWORD est defini.
