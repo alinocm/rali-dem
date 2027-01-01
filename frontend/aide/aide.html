@@ -1,0 +1,278 @@
+<p>Ce manuel décrit l’application RALI-DEM et en donne le mode d’emploi pas à pas. Toutes les captures ont été réalisées sur une copie locale de l’application, avec des comptes et des données fictifs.</p>
+<h1 id="accès-et-rôles">Accès et rôles</h1>
+<p>L’application s’utilise dans un navigateur, sur ordinateur ou sur téléphone, sans installation. Trois rôles existent (tableau 1). Le rôle est attribué à l’inscription (apprenant) puis modifié, si besoin, par l’administrateur.</p>
+<table>
+<caption>Tableau 1 : Rôles des utilisateurs de RALI-DEM</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Rôle</strong></th>
+<th style="text-align: left;"><strong>Accès</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Apprenant</td>
+<td style="text-align: left;">Tableau de bord, génération de questions, parcours adaptatif, mode examen, historique, rapport d’erreurs, export de fiches</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Enseignant</td>
+<td style="text-align: left;">Mêmes pages que l’apprenant ; le rôle est enregistré et affiché, mais ne donne pas encore de pages propres</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Administrateur</td>
+<td style="text-align: left;">Toutes les pages de l’apprenant, plus les statistiques globales, la gestion des apprenants et le module d’expérimentation</td>
+</tr>
+</tbody>
+</table>
+<h1 id="créer-un-compte-et-se-connecter">Créer un compte et se connecter</h1>
+<p>Le formulaire d’inscription (figure 1) demande le nom, le prénom, l’adresse électronique, un mot de passe d’au moins six caractères, le niveau d’études (de L1 au doctorat) et l’établissement. Une fois le compte créé, l’utilisateur se connecte avec son adresse et son mot de passe ; la session reste ouverte 24 heures. Le menu de gauche donne ensuite accès à toutes les pages, ainsi qu’au changement de mot de passe et à la déconnexion.</p>
+<figure>
+<img src="/aide/img/man_inscription.png" style="width:80.0%" />
+<figcaption>Figure 1 : Formulaire d’inscription</figcaption>
+</figure>
+<h1 id="les-objectifs-proposés">Les objectifs proposés</h1>
+<p>Le référentiel couvre le programme de logique du premier cycle en quinze objectifs répartis en cinq groupes (tableau 2). Chaque objectif est énoncé par un comportement observable, un verbe d’action tiré des listes associées à la taxonomie de Bloom (identifier, déterminer, associer, formuler, traduire, reconnaître, appliquer), suivi du contenu sur lequel il porte ; il se lit comme la suite de « À l’issue du cours, l’étudiant doit être capable de… ». Le mode de Bloom précise ensuite le niveau attendu : en mode Compréhension, l’étudiant produit ou reconnaît la bonne réponse ; en mode Analyse, il doit en plus la justifier par la règle qui s’applique. Chaque objectif est enregistré dans la table <code>objectifs</code> avec un code, un intitulé, une description et un chapitre.</p>
+<table>
+<caption>Tableau 2 : Objectifs académiques (« l’étudiant doit être capable de… »), propositions utilisées et nombre de choix par mode</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Code</strong></th>
+<th style="text-align: left;"><strong>Intitulé</strong></th>
+<th style="text-align: left;"><strong>Propositions</strong></th>
+<th style="text-align: center;"><strong>Compr.</strong></th>
+<th style="text-align: center;"><strong>Analyse</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><em>Fondements de la logique</em></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">PROP</td>
+<td style="text-align: left;">Identifier une proposition logique parmi plusieurs énoncés</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">VVER</td>
+<td style="text-align: left;">Déterminer la valeur de vérité d’une proposition composée à partir des valeurs de ses composantes</td>
+<td style="text-align: left;">P, Q symboliques</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">TVER</td>
+<td style="text-align: left;">Associer une proposition composée à sa table de vérité</td>
+<td style="text-align: left;">P, Q symboliques</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NEG_SIMPLE</td>
+<td style="text-align: left;">Formuler la négation d’une proposition simple</td>
+<td style="text-align: left;">5 structures</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><em>Connecteurs logiques</em></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CONN_ID</td>
+<td style="text-align: left;">Identifier le connecteur logique exprimé dans une phrase</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CONN_TRAD</td>
+<td style="text-align: left;">Traduire en symboles une proposition composée énoncée en français</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">CONN_INV</td>
+<td style="text-align: left;">Traduire en français une proposition composée écrite en symboles</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">IMP</td>
+<td style="text-align: left;">Déterminer la valeur de vérité d’une implication</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">2</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">EQUIV</td>
+<td style="text-align: left;">Reconnaître les formes équivalentes d’une équivalence P ⇔ Q et les cas où elle est fausse</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><em>Propriétés et négations</em></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">MORGAN</td>
+<td style="text-align: left;">Appliquer les lois de De Morgan pour nier une conjonction ou une disjonction</td>
+<td style="text-align: left;">5 structures</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NEG_COMP</td>
+<td style="text-align: left;">Formuler la négation d’une proposition composée</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">NEG_IMP</td>
+<td style="text-align: left;">Formuler la négation d’une implication</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><em>Quantificateurs</em></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">QUANT_TRAD</td>
+<td style="text-align: left;">Traduire en symboles un énoncé qui comporte un quantificateur</td>
+<td style="text-align: left;">SVO quantifiée</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">NEG_QUANT</td>
+<td style="text-align: left;">Formuler la négation d’un énoncé quantifié</td>
+<td style="text-align: left;">SVO quantifiée</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><em>Raisonnements en logique</em></td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;"></td>
+<td style="text-align: center;"></td>
+<td style="text-align: center;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">CONTRAP</td>
+<td style="text-align: left;">Formuler la contraposée d’une implication</td>
+<td style="text-align: left;">SVO</td>
+<td style="text-align: center;">4</td>
+<td style="text-align: center;">4</td>
+</tr>
+</tbody>
+</table>
+<h1 id="utiliser-lapplication-comme-apprenant">Utiliser l’application comme apprenant</h1>
+<h4 id="tableau-de-bord.">Tableau de bord.</h4>
+<p>La page d’accueil affiche trois indicateurs : le nombre de questions générées, la note moyenne aux examens et le temps estimé moyen des questions travaillées.</p>
+<h4 id="générer-une-question.">Générer une question.</h4>
+<p>Dans la page « Générer une question », choisir l’objectif (tableau 2), le mode de Bloom et le niveau, puis cliquer sur « Générer ». Choisir une option et cliquer sur « Valider » : la correction s’affiche avec la règle, sa formule et une preuve, et un conseil en cas d’erreur. Les étiquettes placées sous la question se lisent comme l’indique le tableau 3.</p>
+<table>
+<caption>Tableau 3 : Étiquettes affichées avec chaque question</caption>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Étiquette</strong></th>
+<th style="text-align: left;"><strong>Signification</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Mode</td>
+<td style="text-align: left;">Compréhension ou Analyse (taxonomie de Bloom)</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Niveau</td>
+<td style="text-align: left;">Niveau calculé à partir de la structure de la question : faible (ERT-B &lt; 40 s), moyen (40 à 60 s) ou élevé (ERT-B ≥ 60 s) ; il peut différer du niveau demandé</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">ERT</td>
+<td style="text-align: left;">Temps de réponse estimé ERT-B, en secondes</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Score</td>
+<td style="text-align: left;">Score de complexité, de 1 à 10 : ERT-B divisé par 10, borné entre 1 et 10</td>
+</tr>
+</tbody>
+</table>
+<h4 id="suivre-un-parcours-adaptatif.">Suivre un parcours adaptatif.</h4>
+<p>Choisir un objectif et un mode, puis démarrer. Le parcours commence au niveau faible ; il monte d’un niveau après trois bonnes réponses consécutives et descend après deux erreurs consécutives. Chaque réponse est corrigée immédiatement. Le bouton « Terminer la session » arrête la session et affiche un bilan.</p>
+<h4 id="passer-un-examen.">Passer un examen.</h4>
+<p>Donner un titre, choisir un ou plusieurs objectifs, le mode, le niveau et le nombre de questions, puis démarrer. Chaque question dispose d’un temps égal à une fois et demie son ERT-B, indiqué par une barre. Quand ce temps est écoulé, l’application passe d’elle-même à la question suivante, et la question laissée sans réponse vaut 0 point ; une bonne réponse donnée à temps vaut 10 points ou, si l’enseignant a choisi le barème selon le score, le score de la question. À la fin, le bulletin donne la note sur 20, une appréciation, et le résultat et le temps de chaque question.</p>
+<h4 id="consulter-son-historique.">Consulter son historique.</h4>
+<p>La page « Mon historique » (figure 2) rassemble le taux de réussite, la note moyenne aux examens, le nombre de sessions adaptatives et d’examens passés, la liste de ces sessions et de ces examens, et le taux de réussite par objectif.</p>
+<figure>
+<img src="/aide/img/man_historique.png" style="width:80.0%" />
+<figcaption>Figure 2 : Historique d’un apprenant</figcaption>
+</figure>
+<h4 id="lire-son-rapport-derreurs.">Lire son rapport d’erreurs.</h4>
+<p>La page « Rapport d’erreurs » donne, pour chaque objectif travaillé, le taux de réussite, le niveau de maîtrise et un rappel de la règle quand l’objectif est à retravailler.</p>
+<h4 id="exporter-une-fiche.">Exporter une fiche.</h4>
+<p>Dans la page « Exporter une fiche », choisir l’objectif, le mode, le niveau et le nombre de questions, donner un titre et, si on le souhaite, le nom de l’enseignant, cocher « Inclure le corrigé » au besoin, puis choisir le format : HTML (fiche imprimable ou enregistrable en PDF), JSON, CSV ou Moodle XML.</p>
+<h1 id="administrer-lapplication">Administrer l’application</h1>
+<h4 id="statistiques.">Statistiques.</h4>
+<p>La page « Statistiques » (figure 3) donne le nombre d’apprenants inscrits, le taux de réussite global, la note moyenne, le nombre de sessions et le temps estimé moyen, puis le taux de réussite par objectif. Elle permet d’exporter les données en JSON, en CSV (par objectif, par apprenant, réponses brutes) et au format SPSS.</p>
+<figure>
+<img src="/aide/img/man_admin_stats.png" style="width:80.0%" />
+<figcaption>Figure 3 : Statistiques globales de l’administrateur</figcaption>
+</figure>
+<h4 id="apprenants.">Apprenants.</h4>
+<p>La page « Apprenants » (figure 4) liste les comptes avec leur niveau, leur établissement, leur rôle et leur statut. L’administrateur peut y rechercher un compte, en changer le rôle, le bloquer ou ouvrir le rapport de l’apprenant.</p>
+<figure>
+<img src="/aide/img/man_admin_apprenants.png" style="width:80.0%" />
+<figcaption>Figure 4 : Gestion des apprenants (comptes fictifs)</figcaption>
+</figure>
+<h4 id="expérimentation.">Expérimentation.</h4>
+<p>La page « Expérimentation » pilote une collecte en quatre étapes :</p>
+<ol>
+<li><p>générer les questions candidates de la banque ;</p></li>
+<li><p>télécharger la fiche de relecture et la confier aux enseignants ;</p></li>
+<li><p>renvoyer la fiche remplie : chaque question y est validée ou rejetée, et une question validée est retenue pour chaque couple objectif–mode ;</p></li>
+<li><p>ouvrir la phase pilote, puis la collecte principale, et communiquer aux étudiants l’adresse de la session expérimentale.</p></li>
+</ol>
+<p>Les compteurs suivent l’avancement de la collecte ; les exports donnent, sans les noms ni les adresses, les réponses, les questions et les réponses au questionnaire.</p>
+<h1 id="participer-à-une-session-expérimentale">Participer à une session expérimentale</h1>
+<p>L’étudiant ouvre l’adresse de la session sur son téléphone ou son ordinateur ; il n’a pas besoin de compte. La session suit six écrans.</p>
+<ol>
+<li><p><strong>Information et consentement</strong> (figure 5, à gauche) : la page présente l’étude, son caractère facultatif, la confidentialité des données et la manière de les retirer. Le bouton « Commencer » ne s’active qu’une fois la case de consentement cochée.</p></li>
+<li><p><strong>Informations personnelles</strong> (figure 5, à droite) : nom, prénom, adresse électronique, niveau et établissement. Un étudiant dont la session a été interrompue saisit la même adresse pour reprendre à la question où il s’était arrêté.</p></li>
+<li><p><strong>Questions</strong> : trente questions, une par écran, sans correction ni temps affiché.</p></li>
+<li><p><strong>Alerte</strong> (figure 6, à gauche) : après trois réponses données en moins de trois secondes, un écran invite l’étudiant à lire chaque question en entier.</p></li>
+<li><p><strong>Questionnaire</strong> (figure 7) : huit critères notés de 1 à 5 et un commentaire libre facultatif.</p></li>
+<li><p><strong>Fin</strong> (figure 6, à droite) : l’étudiant voit son taux de réussite et son code anonyme, qu’il peut noter pour demander un jour le retrait de ses données.</p></li>
+</ol>
+<figure>
+<p><img src="/aide/img/man_exp_accueil.png" style="width:38.0%" alt="image" /> <img src="/aide/img/man_exp_inscription.png" style="width:38.0%" alt="image" /></p>
+<figcaption>Figure 5 : Session expérimentale : consentement (à gauche) et informations personnelles (à droite)</figcaption>
+</figure>
+<figure>
+<p><img src="/aide/img/man_exp_alerte.png" style="width:38.0%" alt="image" /> <img src="/aide/img/man_exp_fin.png" style="width:38.0%" alt="image" /></p>
+<figcaption>Figure 6 : Session expérimentale : alerte en cas de réponses trop rapides (à gauche) et écran de fin (à droite)</figcaption>
+</figure>
+<figure>
+<img src="/aide/img/man_exp_questionnaire.png" style="width:40.0%" />
+<figcaption>Figure 7 : Session expérimentale : questionnaire final</figcaption>
+</figure>
