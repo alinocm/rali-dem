@@ -950,14 +950,15 @@ def _vver(params, bloom):
     vq_txt   = "Vraie" if vq=="V" else "Fausse"
     autre    = "Fausse" if rep_txt=="Vraie" else "Vraie"
 
-    # 6 templates avec P/Q dès le début
+    # 6 formulations en phrases complètes (P et Q : deux propositions)
+    f_, a_, b_ = conn['formel'], vp_txt.lower(), vq_txt.lower()
     _vver_t = [
-        f"Si P={vp_txt} et Q={vq_txt}, valeur de « P {conn['formel']} Q » ?",
-        f"P={vp_txt}, Q={vq_txt} → « P {conn['formel']} Q » = ?",
-        f"« P {conn['formel']} Q » vaut combien pour P={vp_txt}, Q={vq_txt} ?",
-        f"Évaluez « P {conn['formel']} Q » avec P={vp_txt} et Q={vq_txt}.",
-        f"P {conn['formel']} Q, P={vp_txt}, Q={vq_txt} : Vrai ou Faux ?",
-        f"Calculez « P {conn['formel']} Q » quand P={vp_txt} et Q={vq_txt}.",
+        f"On sait que P est {a_} et que Q est {b_}. Quelle est la valeur de P {f_} Q ?",
+        f"Si P est {a_} et Q est {b_}, la proposition P {f_} Q est-elle vraie ou fausse ?",
+        f"Quelle est la valeur de vérité de P {f_} Q lorsque P est {a_} et Q est {b_} ?",
+        f"P est {a_} et Q est {b_}. La proposition P {f_} Q est-elle vraie ou fausse ?",
+        f"Lorsque P est {a_} et Q est {b_}, que vaut la proposition P {f_} Q ?",
+        f"Déterminez la valeur de P {f_} Q, sachant que P est {a_} et que Q est {b_}.",
     ]
     enonce = random.choice(_vver_t)
     dist = [autre]
@@ -994,13 +995,14 @@ def _tver(params, bloom):
     vq_txt   = "Vraie" if vq=="V" else "Fausse"
     autre    = "Fausse" if rep_txt=="Vraie" else "Vraie"
 
+    f_, a_, b_ = conn['formel'], vp_txt.lower(), vq_txt.lower()
     _tver_t = [
-        f"Table de « P {conn['formel']} Q » : valeur pour P={vp_txt}, Q={vq_txt} ?",
-        f"P={vp_txt}, Q={vq_txt} → ligne de « P {conn['formel']} Q » dans la table ?",
-        f"Complétez : « P {conn['formel']} Q » = ? (P={vp_txt}, Q={vq_txt})",
-        f"Dans la table de « P {conn['formel']} Q », P={vp_txt} et Q={vq_txt} donnent ?",
-        f"« P {conn['formel']} Q » vaut quoi si P={vp_txt} et Q={vq_txt} ?",
-        f"Évaluez « P {conn['formel']} Q » : P={vp_txt}, Q={vq_txt}.",
+        f"Dans la table de vérité de P {f_} Q, quelle valeur figure sur la ligne où P est {a_} et Q est {b_} ?",
+        f"D'après la table de vérité de P {f_} Q, que vaut cette formule quand P est {a_} et Q est {b_} ?",
+        f"Complétez la table de vérité de P {f_} Q : quelle valeur sur la ligne où P est {a_} et Q est {b_} ?",
+        f"On lit la table de vérité de P {f_} Q à la ligne où P est {a_} et Q est {b_}. Quelle valeur y trouve-t-on ?",
+        f"Quand P est {a_} et Q est {b_}, la table de vérité de P {f_} Q indique-t-elle vraie ou fausse ?",
+        f"Quelle valeur la table de vérité de P {f_} Q donne-t-elle lorsque P est {a_} et Q est {b_} ?",
     ]
     enonce = random.choice(_tver_t)
     dist = [autre]
@@ -1114,7 +1116,7 @@ def _conn_id(params, bloom):
         elif tmpl == 3:
             enonce = f"Quelle est la traduction formelle du lien logique dans : « {phrase} » ?"
         else:
-            enonce = f"Dans « {phrase} », quel symbole logique relie P et Q ?"
+            enonce = f"Quel symbole logique relie les deux propositions de la phrase « {phrase} » ?"
     else:
         # La phrase utilise une tournure moins directe que le connecteur
         # « canonique » : l'apprenant doit justifier sa lecture.
@@ -1184,6 +1186,7 @@ def _conn_trad(params, bloom):
 
     if bloom == "comprehension":
         tmpl = random.randint(0, 5)
+        _pq = f"Soit P = « {_min(s1)} {v1} {c1} » et Q = « {_min(s2)} {v2} {c2} ». "
         if tmpl == 0:
             enonce = f"Quelle formule logique correspond à : « {phrase} » ?"
         elif tmpl == 2:
@@ -1192,6 +1195,7 @@ def _conn_trad(params, bloom):
             enonce = f"Quelle est l'écriture formelle de : « {phrase} » ?"
         else:
             enonce = f"Comment écrire « {phrase} » avec les symboles logiques ?"
+        enonce = _pq + enonce
     else:
         P_txt = f"{S1} {v1} {c1}"
         Q_txt = f"{_min(s2)} {v2} {c2}"
@@ -1329,13 +1333,14 @@ def _imp(params, bloom):
     vq_txt = "vraie" if vq=="V" else "fausse"
     autre  = "Fausse" if rep=="Vraie" else "Vraie"
 
+    _pq = f"Soit P : « {p} » et Q : « {q} »."
     _imp_t = [
-        f"P={vp_txt}, Q={vq_txt} → « {p} ⇒ {q} » = ?",
-        f"« {p} ⇒ {q} », P={vp_txt}, Q={vq_txt} : Vraie ou Fausse ?",
-        f"Évaluez « {p} ⇒ {q} » (P={vp_txt}, Q={vq_txt}).",
-        f"Calculez « {p} ⇒ {q} » pour P={vp_txt}, Q={vq_txt}.",
-        f"« {p} ⇒ {q} » vaut quoi si P={vp_txt} et Q={vq_txt} ?",
-        f"Valeur de l'implication « {p} ⇒ {q} » (P={vp_txt}, Q={vq_txt}) ?",
+        f"{_pq} On sait que P est {vp_txt} et que Q est {vq_txt}. Quelle est la valeur de P ⇒ Q ?",
+        f"{_pq} Si P est {vp_txt} et Q est {vq_txt}, l'implication P ⇒ Q est-elle vraie ou fausse ?",
+        f"{_pq} Quelle est la valeur de vérité de P ⇒ Q lorsque P est {vp_txt} et Q est {vq_txt} ?",
+        f"{_pq} P est {vp_txt} et Q est {vq_txt}. L'implication P ⇒ Q est-elle vraie ou fausse ?",
+        f"{_pq} Lorsque P est {vp_txt} et Q est {vq_txt}, que vaut l'implication P ⇒ Q ?",
+        f"{_pq} Déterminez la valeur de P ⇒ Q, sachant que P est {vp_txt} et que Q est {vq_txt}.",
     ]
     _imp_idx = hash(s1 + s2 + vp + vq) % len(_imp_t)
     enonce = _imp_t[_imp_idx]
@@ -1371,91 +1376,77 @@ def _equiv(params, bloom):
     np = _neg(S1,v1,c1)
     nq = _neg(_min(s2),v2,c2)
 
+    # P et Q sont nommés ; les formules sont écrites en symboles pour que
+    # la structure logique reste lisible (remarque de relecture).
+    pq = f"Soit P : « {p} » et Q : « {q} »."
+
     if bloom == "comprehension":
         # Tirer UNE règle parmi 4 pour varier les questions
         regle = random.randint(1, 4)
 
         if regle == 1:
             # R1 : définition par double implication
-            enonce  = f"« {p} ⇔ {q} » — quelle proposition est logiquement équivalente ?"
-            reponse = f"({p} ⇒ {q}) ET ({q} ⇒ {p})"
+            enonce  = f"{pq} Quelle formule est équivalente à P ⇔ Q ?"
+            reponse = "(P ⇒ Q) ∧ (Q ⇒ P)"
             dist = [
-                # Erreur : OU au lieu de ET (tautologie)
-                f"({p} ⇒ {q}) OU ({q} ⇒ {p})",
-                # Erreur : implication simple asymétrique
-                f"{p} ⇒ {q}",
-                # Erreur : De Morgan mal appliqué
-                f"{np} OU {nq}",
+                "(P ⇒ Q) ∨ (Q ⇒ P)",   # OU au lieu de ET
+                "P ⇒ Q",               # une seule implication
+                "¬P ∨ ¬Q",             # De Morgan mal appliqué
             ]
 
         elif regle == 2:
-            # R2 : forme disjonctive ¬P∨Q et ¬Q∨P
-            enonce  = f"Quelle formule est équivalente à « {p} ⇔ {q} » sans utiliser ⇒ ni ⇔ (seulement « non », « ou » et « et ») ?"
-            reponse = f"({np} OU {q}) ET ({nq} OU {_min(p)})"
+            # R2 : forme sans ⇒ ni ⇔
+            enonce  = (f"{pq} Quelle formule, écrite avec ¬, ∧ et ∨ seulement, "
+                       f"est équivalente à P ⇔ Q ?")
+            reponse = "(¬P ∨ Q) ∧ (¬Q ∨ P)"
             dist = [
-                # Erreur : une seule des deux implications
-                f"{np} OU {q}",
-                # Erreur : OU au lieu de ET
-                f"({np} OU {q}) OU ({nq} OU {_min(p)})",
-                # Erreur : confondre avec De Morgan
-                f"{np} ET {nq}",
+                "¬P ∨ Q",                 # une seule des deux implications
+                "(¬P ∨ Q) ∨ (¬Q ∨ P)",    # OU au lieu de ET
+                "¬P ∧ ¬Q",                # confusion avec De Morgan
             ]
 
         elif regle == 3:
-            # R3 : mêmes valeurs (P∧Q)∨(¬P∧¬Q)
-            enonce  = (
-                f"« {p} ⇔ {q} » est vraie exactement quand P et Q "
-                f"ont la même valeur. Quelle formule exprime cette condition ?"
-            )
-            reponse = f"({_min(p)} ET {q}) OU ({np} ET {nq})"
+            # R3 : mêmes valeurs de vérité
+            enonce  = (f"{pq} P ⇔ Q est vraie lorsque P et Q ont la même valeur "
+                       f"de vérité. Quelle formule exprime cette condition ?")
+            reponse = "(P ∧ Q) ∨ (¬P ∧ ¬Q)"
             dist = [
-                # Erreur : seulement le cas V∧V (oubli du F∧F)
-                f"{_min(p)} ET {q}",
-                # Erreur : OU au lieu de ET dans chaque terme
-                f"({_min(p)} OU {q}) ET ({np} OU {nq})",
-                # Erreur : XOR — c'est justement la NÉGATION de ⇔
-                f"({_min(p)} ET {nq}) OU ({np} ET {q})",
+                "P ∧ Q",                   # oubli du cas F, F
+                "(P ∨ Q) ∧ (¬P ∨ ¬Q)",     # connecteurs intervertis
+                "(P ∧ ¬Q) ∨ (¬P ∧ Q)",     # c'est la négation de P ⇔ Q
             ]
 
         else:
-            # R4 : négation de l'équivalence (XOR)
-            enonce  = f"Quelle est la NÉGATION de « {p} ⇔ {q} » ?"
-            reponse = f"({_min(p)} ET {nq}) OU ({np} ET {q})"
+            # R4 : négation de l'équivalence
+            enonce  = f"{pq} Quelle formule est la négation de P ⇔ Q ?"
+            reponse = "(P ∧ ¬Q) ∨ (¬P ∧ Q)"
             dist = [
-                # Erreur : nier les deux membres sans changer le connecteur
-                f"{np} ⇔ {nq}",
-                # Erreur : garder l'équivalence
-                f"{_min(p)} ⇔ {q}",
-                # Erreur : De Morgan mal appliqué
-                f"{np} ET {nq}",
+                "¬P ⇔ ¬Q",     # nier les deux membres (reste équivalent à P ⇔ Q)
+                "P ⇔ Q",       # garder l'équivalence
+                "¬P ∧ ¬Q",     # De Morgan mal appliqué
             ]
 
     else:
-        # Analyse : quand l'équivalence est-elle vraie ou fausse ?
-        # Varier entre question sur "quand vraie" et "quand fausse"
+        # Analyse : quand l'équivalence est-elle vraie ou fausse, et pourquoi ?
         cas = random.choice(['vraie', 'fausse'])
 
         if cas == 'vraie':
-            enonce = (
-                f"On considère : « {p} ⇔ {q} ».\n"
-                f"Dans quel(s) cas cette équivalence est-elle VRAIE ?"
-            )
-            reponse = "Quand P et Q ont la même valeur de vérité : (V,V) ou (F,F)"
+            enonce  = f"{pq}\nDans quel(s) cas P ⇔ Q est-elle vraie, et pourquoi ?"
+            reponse = ("Quand P et Q ont la même valeur, (V, V) ou (F, F) — "
+                       "car P ⇔ Q signifie (P ⇒ Q) ∧ (Q ⇒ P)")
             dist = [
-                "Uniquement quand P est vraie et Q est vraie",
-                "Dans tous les cas — P⇔Q est toujours vraie",
-                "Quand P est vraie, quelle que soit Q",
+                "Uniquement quand P et Q sont vraies — car une équivalence se comporte comme P ∧ Q",
+                "Dans tous les cas — car une équivalence est toujours vraie",
+                "Quand P est vraie, quelle que soit Q — car P entraîne Q",
             ]
         else:
-            enonce = (
-                f"On considère : « {p} ⇔ {q} ».\n"
-                f"Dans quel(s) cas cette équivalence est-elle FAUSSE ?"
-            )
-            reponse = "Quand P et Q ont des valeurs différentes : (V,F) ou (F,V)"
+            enonce  = f"{pq}\nDans quel(s) cas P ⇔ Q est-elle fausse, et pourquoi ?"
+            reponse = ("Quand P et Q ont des valeurs différentes, (V, F) ou (F, V) — "
+                       "car l'une des deux implications P ⇒ Q ou Q ⇒ P est alors fausse")
             dist = [
-                "Uniquement quand P est fausse et Q est vraie",
-                "Dans tous les cas — P⇔Q est toujours fausse",
-                "Quand P est fausse, quelle que soit Q",
+                "Uniquement quand P est fausse et Q vraie — car seule Q ⇒ P est alors fausse",
+                "Dans tous les cas — car une équivalence est toujours fausse",
+                "Quand P est fausse, quelle que soit Q — car P n'entraîne rien",
             ]
 
     random.shuffle(dist)
@@ -1480,12 +1471,12 @@ def _morgan(params, bloom):
     if bloom == "comprehension":
         # 6 templates distincts dès le premier caractère
         _morgan_t = [
-            f"¬({p} {ln} {q}) ≡ ?",
-            f"Niez « {p} {ln} {q} » par De Morgan.",
-            f"Négation de « {p} {ln} {q} » (De Morgan) ?",
-            f"{p} {ln} {q} — quelle est sa négation selon De Morgan ?",
-            f"Quelle expression est équivalente à ¬({p} {ln} {q}) ?",
-            f"De Morgan → ¬({p} {ln} {q}) = ?",
+            f"Quelle est la négation de « {p} {ln} {q} » selon les lois de De Morgan ?",
+            f"Niez la proposition « {p} {ln} {q} » en appliquant les lois de De Morgan.",
+            f"D'après les lois de De Morgan, quelle proposition est la négation de « {p} {ln} {q} » ?",
+            f"On veut nier « {p} {ln} {q} ». Quel résultat donnent les lois de De Morgan ?",
+            f"Appliquez les lois de De Morgan pour écrire la négation de « {p} {ln} {q} ».",
+            f"Quelle proposition obtient-on en niant « {p} {ln} {q} » selon De Morgan ?",
         ]
         enonce = random.choice(_morgan_t)
         if conn == "ET":
@@ -1614,8 +1605,8 @@ def _neg_imp(params, bloom):
         _t = random.randint(1,4)
         if _t==1: enonce = f"Quelle est la négation de : « Si {_min(p)}, alors {q} » ?"
         elif _t==2: enonce = f"Niez l'implication : « Si {_min(p)}, alors {q} »."
-        elif _t==3: enonce = f"Quelle proposition est la négation de « {_min(p)} ⇒ {q} » ?"
-        else: enonce = f"Appliquez ¬(P⇒Q)≡P∧¬Q pour nier : « Si {_min(p)}, alors {q} »."
+        elif _t==3: enonce = f"Quelle proposition est la négation de « Si {_min(p)}, alors {q} » ?"
+        else: enonce = f"On veut nier « Si {_min(p)}, alors {q} ». Quelle proposition obtient-on ?"
         # _min() force la minuscule après "Si" (critère C1)
         np_min = _min(np); nq_min = _min(nq)
         p_min  = _min(p);  q_min  = _min(q)
@@ -1666,6 +1657,7 @@ def _quant_trad(params, bloom):
     autre_sym = "∃" if quant=="UNIVERSEL" else "∀"
 
     if bloom == "comprehension":
+        _px = f"On note P(x) : « x {v} {c} »."
         _qt_templates = [
             f"Quelle formule traduit « {phrase} » ?",
             f"Formalisez : « {phrase} ».",
@@ -1673,7 +1665,7 @@ def _quant_trad(params, bloom):
             f"Écrivez « {phrase} » à l'aide d'un quantificateur.",
         ]
         _qt_idx = hash(quant + phrase) % len(_qt_templates)
-        enonce = _qt_templates[_qt_idx]
+        enonce = _px + " " + _qt_templates[_qt_idx]
         reponse = formel
         # Construire 3 distracteurs sans doublon
         d1 = autre                              # ∀/∃ inversé, propriété inchangée
@@ -1688,7 +1680,7 @@ def _quant_trad(params, bloom):
     else:
         # Identifier le quantificateur ET expliquer son sens
         enonce = (
-            f"On considère : « {phrase} ».\n"
+            f"On considère : « {phrase} », et on note P(x) : « x {v} {c} ».\n"
             f"Quelle formule traduit correctement cet énoncé "
             f"et que signifie le quantificateur utilisé ?"
         )
@@ -1726,8 +1718,8 @@ def _neg_quant_q(params, bloom):
     if bloom == "comprehension":
         _nq_templates = [
             f"Niez : « {prop} ».",
-            f"¬({prop}) ≡ ?",
-            f"Négation de « {prop} » ?",
+            f"Quelle est la négation de « {prop} » ?",
+            f"Écrivez la négation de « {prop} ».",
             f"Niez « {prop} » (le quantificateur change).",
             f"« {prop} » — quelle est sa négation ?",
             f"Quelle proposition nie « {prop} » ?",
@@ -1782,9 +1774,9 @@ def _contrap(params, bloom):
     if bloom == "comprehension":
         _t = random.randint(1,4)
         if _t==1: enonce = f"Laquelle est la contraposée de : « Si {p}, alors {q} » ?"
-        elif _t==2: enonce = f"Quelle implication est équivalente à « {p} ⇒ {q} » par contraposée ?"
+        elif _t==2: enonce = f"Quelle implication est équivalente à « Si {p}, alors {q} » par contraposée ?"
         elif _t==3: enonce = f"Écrivez la contraposée de : « Si {p}, alors {q} »."
-        else: enonce = f"Quelle proposition est logiquement équivalente à « {p} ⇒ {q} » ?"
+        else: enonce = f"Quelle proposition est logiquement équivalente à « Si {p}, alors {q} » ?"
         reponse = f"Si {_min(nq)}, alors {_min(np)}"
         dist    = [
             f"Si {_min(nq)}, alors {_min(p)}",

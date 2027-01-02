@@ -342,53 +342,53 @@ def import_lvf(lvf_path=None):
 def _inserer_objectifs(cursor, conn):
     objectifs = [
         # Chapitre 1 — Fondements
-        ("PROP",       "Identifier une proposition",
+        ("PROP",       "Identifier une proposition logique parmi plusieurs énoncés",
          "Reconnaître si un énoncé est une proposition logique dont la valeur de vérité est établissable",
          "Fondements de la logique"),
-        ("VVER",       "Valeur de vérité",
+        ("VVER",       "Déterminer la valeur de vérité d'une proposition composée à partir des valeurs de ses composantes",
          "Déterminer la valeur de vérité (Vraie ou Fausse) d'une proposition simple ou composée",
          "Fondements de la logique"),
-        ("TVER",       "Table de vérité",
+        ("TVER",       "Associer une proposition composée à sa table de vérité",
          "Construire ou compléter une table de vérité pour une proposition composée",
          "Fondements de la logique"),
-        ("NEG_SIMPLE", "Négation simple",
+        ("NEG_SIMPLE", "Formuler la négation d'une proposition simple",
          "Formuler correctement la négation d'une proposition élémentaire",
          "Fondements de la logique"),
         # Chapitre 2 — Connecteurs
-        ("CONN_ID",    "Identifier les connecteurs",
+        ("CONN_ID",    "Identifier le connecteur logique exprimé dans une phrase",
          "Reconnaître ET, OU, ⇒, ⇔ dans une proposition en langage naturel ou formel",
          "Connecteurs logiques"),
-        ("CONN_TRAD",  "Traduction langage naturel vers formel",
+        ("CONN_TRAD",  "Traduire en symboles une proposition composée énoncée en français",
          "Traduire une proposition en langage naturel vers une formule logique",
          "Connecteurs logiques"),
-        ("CONN_INV",   "Traduction formel vers langage naturel",
+        ("CONN_INV",   "Traduire en français une proposition composée écrite en symboles",
          "Traduire une formule logique en une phrase correcte en langage naturel",
          "Connecteurs logiques"),
-        ("IMP",        "Implication logique",
+        ("IMP",        "Déterminer la valeur de vérité d'une implication",
          "Identifier, évaluer et manipuler une implication P⇒Q",
          "Connecteurs logiques"),
-        ("EQUIV",      "Équivalence logique",
+        ("EQUIV",      "Reconnaître les formes équivalentes d'une équivalence P ⇔ Q et les cas où elle est fausse",
          "Identifier, évaluer et manipuler une équivalence P⇔Q",
          "Connecteurs logiques"),
         # Chapitre 3 & 4 — Propriétés et négations
-        ("MORGAN",     "Lois de De Morgan",
+        ("MORGAN",     "Appliquer les lois de De Morgan pour nier une conjonction ou une disjonction",
          "Appliquer non(P∧Q) ≡ nonP∨nonQ et non(P∨Q) ≡ nonP∧nonQ",
          "Propriétés et négations"),
-        ("NEG_COMP",   "Négation d'une proposition composée",
+        ("NEG_COMP",   "Formuler la négation d'une proposition composée",
          "Formuler la négation d'une proposition composée avec ET, OU, ⇒ ou ⇔",
          "Propriétés et négations"),
-        ("NEG_IMP",    "Négation d'une implication",
+        ("NEG_IMP",    "Formuler la négation d'une implication",
          "Appliquer non(P⇒Q) ≡ P∧non(Q)",
          "Propriétés et négations"),
         # Chapitre 5 — Quantificateurs
-        ("QUANT_TRAD", "Traduire avec quantificateurs",
+        ("QUANT_TRAD", "Traduire en symboles un énoncé qui comporte un quantificateur",
          "Traduire un énoncé contenant ∀ ou ∃ du langage naturel vers le formel et inversement",
          "Quantificateurs"),
-        ("NEG_QUANT",  "Négation des quantificateurs",
+        ("NEG_QUANT",  "Formuler la négation d'un énoncé quantifié",
          "Appliquer non(∀x P(x)) ≡ ∃x non(P(x)) et non(∃x P(x)) ≡ ∀x non(P(x))",
          "Quantificateurs"),
         # Chapitre 6 — Raisonnements
-        ("CONTRAP",    "Raisonnement par contraposée",
+        ("CONTRAP",    "Formuler la contraposée d'une implication",
          "Reconnaître et utiliser P⇒Q ≡ non(Q)⇒non(P) dans un raisonnement",
          "Raisonnements en logique"),
     ]
@@ -397,6 +397,9 @@ def _inserer_objectifs(cursor, conn):
             INSERT OR IGNORE INTO objectifs (code, nom, description, chapitre)
             VALUES (?, ?, ?, ?)
         ''', obj)
+        # Mettre à jour l'intitulé des objectifs déjà enregistrés
+        # (objectifs énoncés par un verbe d'action suivi de leur contenu)
+        cursor.execute("UPDATE objectifs SET nom=? WHERE code=?", (obj[1], obj[0]))
     conn.commit()
 
 

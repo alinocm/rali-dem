@@ -301,6 +301,17 @@ function chargerQ() {
       });
       ul.appendChild(li);
     });
+    // Option « Je ne sais pas » (index -1) : évite de répondre au hasard
+    var liNsp = document.createElement('li');
+    liNsp.className = 'nsp';
+    liNsp.innerHTML = '<label><input type="radio" name="rep" value="-1"> <span><b>?)</b> Je ne sais pas</span></label>';
+    liNsp.querySelector('input').addEventListener('change', function () {
+      S.nbChang++;
+      document.querySelectorAll('#q-choix li').forEach(function (x) { x.classList.remove('sel'); });
+      liNsp.classList.add('sel');
+      el('btn-val').disabled = false;
+    });
+    ul.appendChild(liNsp);
     // Le chronomètre démarre quand la question est affichée à l'écran
     requestAnimationFrame(function () { requestAnimationFrame(function () {
       S.t0 = performance.now(); S.isoDebut = new Date().toISOString();
