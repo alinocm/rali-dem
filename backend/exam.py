@@ -271,8 +271,14 @@ def soumettre_reponse(
     ert              = q["ert_secondes"]
     score_max_q      = q["score_max"] if q.get("score_max") is not None else SCORE_MAX_QUESTION
 
+    # Sans réponse (temps écoulé ou aucune option choisie) : la question
+    # compte comme non répondue (NULL en base) et rapporte 0 point.
+    sans_reponse = not (reponse_apprenant or "").strip()
+    if sans_reponse:
+        reponse_apprenant = None
+
     # Évaluation
-    est_correct = (
+    est_correct = (not sans_reponse) and (
         reponse_apprenant.strip().lower() ==
         reponse_correcte.strip().lower()
     )
@@ -295,7 +301,9 @@ def soumettre_reponse(
         penalite     = 0.0
 
     # Feedback temporel
-    if temps_reponse_s <= ert:
+    if sans_reponse:
+        feedback_temps = "⏰ Temps écoulé : question comptée sans réponse."
+    elif temps_reponse_s <= ert:
         feedback_temps = "⚡ Excellent ! Réponse dans le temps optimal."
     elif temps_reponse_s <= temps_accorde:
         feedback_temps = "⏱️ Réponse dans le temps accordé."
@@ -331,6 +339,7 @@ def soumettre_reponse(
         "est_correct":       est_correct,
         "reponse_correcte":  reponse_correcte,
         "reponse_apprenant": reponse_apprenant,
+        "sans_reponse":      sans_reponse,
         "score_obtenu":      score_obtenu,
         "score_max":         score_max_q,
         "penalite_temps":    penalite,
@@ -366,11 +375,16 @@ def get_bulletin(examen_id: int) -> dict:
     questions = [dict(r) for r in cursor.fetchall()]
 
     # Calculer les statistiques
-    nb_repondues = sum(1 for q in questions if q["reponse_apprenant"] is not None)
+    nb_total     = len(questions)
+    nb_repondues = sum(1 for q in questions
+                       if (q["reponse_apprenant"] or "").strip())
+    nb_sans_rep  = nb_total - nb_repondues
     nb_correctes = sum(1 for q in questions if q.get("est_correct") == 1)
     score_total  = sum(q.get("score_obtenu", 0) for q in questions)
     score_max    = round(sum(q.get("score_max") or SCORE_MAX_QUESTION for q in questions), 1)
-    taux         = round((nb_correctes / nb_repondues * 100), 1) if nb_repondues > 0 else 0
+    # Taux calculé sur toutes les questions de l'examen : une question
+    # laissée sans réponse compte comme non réussie.
+    taux         = round((nb_correctes / nb_total * 100), 1) if nb_total > 0 else 0
     note_sur_20  = round((score_total / score_max) * 20, 2) if score_max > 0 else 0
 
     # Résultats par objectif
@@ -411,7 +425,7 @@ def get_bulletin(examen_id: int) -> dict:
     for obj, stats in par_objectif.items():
         if stats["taux"] < 50:
             recommandations.append(
-                f"• Retravailler l'objectif « {obj} » "
+                f"Retravailler l'objectif « {obj} » "
                 f"(taux de réussite : {stats['taux']}%)"
             )
 
@@ -434,6 +448,7 @@ def get_bulletin(examen_id: int) -> dict:
         "date":            examen["date_debut"],
         "nb_questions":    examen["nb_questions"],
         "nb_repondues":    nb_repondues,
+        "nb_sans_reponse": nb_sans_rep,
         "nb_correctes":    nb_correctes,
         "score_obtenu":    round(score_total, 2),
         "score_max":       score_max,
