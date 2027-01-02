@@ -774,6 +774,7 @@
                 <strong>Statistiques</strong>
                 <table style="margin-top:10px">
                   <tr><td>Questions répondues</td><td id="bull-nb"></td></tr>
+                  <tr id="bull-sans-ligne" style="display:none"><td>Sans réponse (temps écoulé)</td><td id="bull-sans"></td></tr>
                   <tr><td>Bonnes réponses</td><td id="bull-bonnes"></td></tr>
                   <tr><td>Taux de réussite</td><td id="bull-taux"></td></tr>
                   <tr><td>Score obtenu</td><td id="bull-score"></td></tr>
@@ -1698,6 +1699,13 @@ async function validerExamen(timeout=false) {
       } catch(e) { console.warn("Tracking exam réponse:", e.message); }
     }
 
+    if (timeout) {
+      // Signaler le temps écoulé avant de passer à la suite
+      $("exam-choix-zone").insertAdjacentHTML("afterbegin",
+        '<div class="alert alert-warn" style="margin-bottom:10px">⏰ Temps écoulé : cette question est comptée sans réponse.</div>');
+      $("exam-btn-valider").disabled = true;
+      await new Promise(r => setTimeout(r, 2000));
+    }
     state.examQIndex++;
     if (state.examQIndex >= state.examQuestions.length) {
       terminerExamen();
@@ -1721,9 +1729,12 @@ async function terminerExamen() {
     const b = await api("GET", `/examen/bulletin/${state.examId}`);
     $("bull-note").textContent    = b.note_sur_20 + "/20";
     $("bull-mention").textContent = b.mention;
-    $("bull-nb").textContent      = b.nb_repondues;
-    $("bull-bonnes").textContent  = b.nb_correctes;
-    $("bull-taux").textContent    = b.taux_reussite + "%";
+    const nbTot = b.nb_questions || ((b.nb_repondues||0) + (b.nb_sans_reponse||0));
+    $("bull-nb").textContent      = b.nb_repondues + " sur " + nbTot;
+    $("bull-sans").textContent    = b.nb_sans_reponse || 0;
+    $("bull-sans-ligne").style.display = (b.nb_sans_reponse > 0) ? "" : "none";
+    $("bull-bonnes").textContent  = b.nb_correctes + " sur " + nbTot;
+    $("bull-taux").textContent    = b.taux_reussite + "% des questions";
     $("bull-score").textContent   = b.score_obtenu + "/" + b.score_max;
 
     const apprCls = b.note_sur_20>=14 ? "alert-success"
