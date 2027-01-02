@@ -56,6 +56,9 @@ LETTRES = "ABCD"
 # CONNEXION
 # =============================================================
 
+
+NSP_TEXTE = "Je ne sais pas"
+
 def _get_db_path() -> str:
     env = os.environ.get('RALI_DB_PATH')
     if env:
@@ -275,6 +278,7 @@ def init_tables_experimentation():
         "nb_changements":      "INTEGER",
         "date_reception":      "TEXT",
         "alerte_rapide":       "INTEGER",
+        "nsp":                 "INTEGER",
     })
     # Une seule reponse par (session, rang) pour le protocole v2
     # (les doublons de la collecte v1 restent dans la base, intacts).
@@ -893,11 +897,14 @@ def enregistrer_reponse_exp(
         item  = cur.execute("SELECT * FROM exp_items WHERE id=?",
                             (si["item_id"],)).fetchone()
         ordre = json.loads(si["ordre_options_json"])
-        if not (0 <= int(index_choisi) < len(ordre)):
+        # -1 = « Je ne sais pas » : réponse enregistrée comme non réussie,
+        # marquée nsp=1 pour être écartée des analyses de temps.
+        nsp = int(index_choisi) == -1
+        if not nsp and not (0 <= int(index_choisi) < len(ordre)):
             return {"success": False, "error": "Choix invalide"}
 
-        choisi   = ordre[int(index_choisi)]
-        correct  = int(choisi == item["reponse_correcte"])
+        choisi   = NSP_TEXTE if nsp else ordre[int(index_choisi)]
+        correct  = 0 if nsp else int(choisi == item["reponse_correcte"])
         pos_ok   = ordre.index(item["reponse_correcte"])
         temps_s  = _temps_secondes(temps_client_ms, timestamp_debut, timestamp_fin)
         cols     = (ordre + ["", "", "", ""])[:4]
@@ -916,9 +923,9 @@ def enregistrer_reponse_exp(
                 position_correcte, position_choisie, nb_choix,
                 ert_a_s, ert_a_publie_s, ert_b_s, ert_b_structurel_s,
                 temps_client_ms, temps_cache_ms, nb_changements,
-                date_reception
+                date_reception, nsp
             ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,
-                      ?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                      ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """, (
             s["id"], s["participant_id"], rang,
             item["objectif_code"], item["mode_bloom"],
@@ -936,6 +943,7 @@ def enregistrer_reponse_exp(
             item["ert_a_s"], item["ert_a_publie_s"],
             item["ert_b_s"], item["ert_b_structurel_s"],
             temps_client_ms, temps_cache_ms, nb_changements, _now(),
+            int(nsp),
         ))
         cur.execute("""
             UPDATE exp_sessions SET nb_questions_faites=(
@@ -1169,7 +1177,7 @@ def exporter_reponses_v2_csv() -> str:
                r.est_correct, r.temps_reel_s, r.temps_cache_ms,
                r.nb_changements, i.params_version,
                r.distracteur_choisi, i.reponse_correcte AS item_correcte,
-               i.distracteurs_json, r.alerte_rapide
+               i.distracteurs_json, r.alerte_rapide, r.nsp
         FROM exp_reponses r
         JOIN exp_sessions s     ON s.id = r.session_id
         JOIN exp_participants p ON p.id = r.participant_id
@@ -1195,7 +1203,7 @@ def exporter_reponses_v2_csv() -> str:
                "est_correct", "temps_reel_s", "temps_cache_s",
                "nb_changements", "params_version",
                "temps_actif_s", "option_choisie", "distracteur_index",
-               "alerte_rapide"]
+               "alerte_rapide", "nsp"]
 
     def ligne(r):
         a = json.loads(r["ert_a_detail_json"] or "{}") or {}
@@ -1224,7 +1232,7 @@ def exporter_reponses_v2_csv() -> str:
                 r["distracteur_choisi"],
                 _index_distracteur(r["distracteur_choisi"], r["item_correcte"],
                                    r["distracteurs_json"]),
-                int(r["alerte_rapide"] or 0)]
+                int(r["alerte_rapide"] or 0), int(r["nsp"] or 0)]
     return _csv(entetes, (ligne(r) for r in rows))
 
 

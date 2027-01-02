@@ -531,9 +531,16 @@ def corriger(
     conseil = "" if est_correct else CONSEILS_ERREUR.get(objectif_code, "")
 
     # ── Preuve instanciée avec P et Q réels ───────────────────
+    if not p_phrase or not q_phrase:
+        p_ext, q_ext = _extraire_pq(enonce or "")
+        p_phrase = p_phrase or p_ext
+        q_phrase = q_phrase or q_ext
     preuve = _construire_preuve(
         objectif_code, p_phrase, q_phrase, reponse_correcte
     )
+    # Sans propositions identifiées, ne pas afficher « P = « P » »
+    preuve = "\n".join(l for l in preuve.split("\n")
+                       if "« P »" not in l and "« Q »" not in l)
 
     # ── Message principal ─────────────────────────────────────
     if est_correct:
@@ -561,6 +568,21 @@ def corriger(
 # ═════════════════════════════════════════════════════════════
 # CONSTRUCTION DE LA PREUVE INSTANCIÉE
 # ═════════════════════════════════════════════════════════════
+
+def _extraire_pq(enonce: str):
+    """Retrouve P et Q dans l'énoncé quand la question les nomme
+    (« Soit P : « … » et Q : « … » ») ou les énonce sous la forme
+    « Si …, alors … ». Renvoie ("", "") sinon."""
+    import re
+    m = re.search(r"\bP\s*[:=]\s*«\s*([^»]+?)\s*»", enonce)
+    n = re.search(r"\bQ\s*[:=]\s*«\s*([^»]+?)\s*»", enonce)
+    if m and n:
+        return m.group(1), n.group(1)
+    m = re.search(r"«\s*Si\s+(.+?),\s*alors\s+(.+?)\s*[.]?\s*»", enonce)
+    if m:
+        return m.group(1), m.group(2)
+    return "", ""
+
 
 def _construire_preuve(
     objectif_code: str,

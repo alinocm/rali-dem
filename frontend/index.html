@@ -184,6 +184,14 @@
     }
     .choice:hover { border-color: var(--teal); background: #f0fafa; }
     .choice.selected { border-color: var(--teal); background: #e6f7f8; }
+    .choice.choice-nsp { border-style: dashed; }
+    .choice.choice-nsp .choice-letter { background: var(--gray); }
+    .exam-nav { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+    .exam-nav button { width:34px; height:34px; border-radius:8px; border:1px solid #d1d5db;
+                       background:#fff; cursor:pointer; font-weight:600; font-size:13px; }
+    .exam-nav button.repondue { background:#d1fae5; border-color:#10b981; }
+    .exam-nav button.courante { outline:2px solid var(--teal); }
+    .exam-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
     .choice.correct { border-color: var(--green); background: #f0fdf4; }
     .choice.wrong   { border-color: var(--accent); background: #fff1f2; }
     .choice-letter {
@@ -744,7 +752,11 @@
               <div class="timer-fill" id="exam-timer-fill" style="width:100%"></div>
             </div>
             <div class="timer-text">
-              Temps restant : <span id="exam-timer-text">—</span>s
+              Temps restant pour l'épreuve : <span id="exam-timer-text">—</span>
+            </div>
+            <div class="exam-nav" id="exam-nav"></div>
+            <div style="font-size:12px;color:var(--gray);margin-top:6px">
+              Vous pouvez passer une question et y revenir quand vous voulez. Les questions laissées sans réponse à la fin rapportent 0 point.
             </div>
           </div>
 
@@ -752,10 +764,11 @@
             <div class="card-title"><div class="dot"></div>Question</div>
             <div id="exam-question-zone"></div>
             <div id="exam-choix-zone" class="choices" style="margin-top:14px"></div>
-            <div style="margin-top:14px">
-              <button class="btn btn-teal" onclick="validerExamen()" id="exam-btn-valider" disabled>
-                ✅ Valider et passer à la suivante
-              </button>
+            <div class="exam-actions">
+              <button class="btn btn-secondary" onclick="allerQExamen(state.examQIndex-1)" id="exam-btn-prec">← Précédente</button>
+              <button class="btn btn-secondary" onclick="effacerReponseExamen()" id="exam-btn-effacer">Effacer ma réponse</button>
+              <button class="btn btn-teal" onclick="allerQExamen(state.examQIndex+1)" id="exam-btn-suiv">Suivante →</button>
+              <button class="btn btn-primary" onclick="terminerExamenDemande()" id="exam-btn-terminer">✅ Terminer l'épreuve</button>
             </div>
           </div>
         </div>
@@ -1213,6 +1226,7 @@ async function genererQuestion() {
           <div class="choice-text">${c}</div>
         </div>`;
     });
+    choixHtml += choixNSP("choice-nsp", "selectionnerChoix('nsp', NSP)");
     $("choix-zone").innerHTML = choixHtml;
     $("reponse-zone").style.display = "block";
     $("btn-indice").style.display = "block";
@@ -1225,6 +1239,16 @@ async function genererQuestion() {
     btn.innerHTML = "⚡ Générer";
     btn.disabled = false;
   }
+}
+
+// Option « Je ne sais pas » : enregistrée comme non réussie, elle affiche
+// la bonne réponse et la règle, sans compter comme une réponse au hasard.
+const NSP = "Je ne sais pas";
+function choixNSP(id, onclick) {
+  return `<div class="choice choice-nsp" id="${id}" onclick="${onclick}">
+    <div class="choice-letter">?</div>
+    <div class="choice-text">${NSP}</div>
+  </div>`;
 }
 
 function selectionnerChoix(idx, valeur) {
@@ -1257,7 +1281,9 @@ async function validerReponse() {
     // Feedback
     const fb = $("feedback-zone");
     fb.classList.add("show", res.est_correct ? "correct" : "wrong");
-    $("fb-titre").textContent  = res.message.split("\n")[0];
+    $("fb-titre").textContent  = state.choixSelectionne === NSP
+      ? "Vous avez choisi « Je ne sais pas ». La bonne réponse est : " + q.reponse_correcte
+      : res.message.split("\n")[0];
     $("fb-regle").textContent  = "📏 Règle : " + res.regle;
     $("fb-formule").textContent = res.formule;
     $("fb-preuve").textContent  = res.preuve || "";
@@ -1391,6 +1417,7 @@ async function prochainQAdaptatif() {
         <div class="choice-text">${c}</div>
       </div>`;
     });
+    html += choixNSP("adapt-choice-nsp", "selectionAdaptatif('nsp', NSP)");
     $("adapt-choix-zone").innerHTML = html;
   } catch(e) {
     $("adapt-question-zone").innerHTML =
@@ -1454,8 +1481,11 @@ async function validerAdaptatif() {
       distracteurs:      q.distracteurs,
     });
     const fb = $("adapt-feedback");
+    const titreFb = state.adaptChoix === NSP
+      ? "Vous avez choisi « Je ne sais pas ». La bonne réponse est : " + q.reponse_correcte
+      : res.message.split("\n")[0];
     fb.innerHTML = `
-      <div class="feedback-title">${res.message.split("\n")[0]}</div>
+      <div class="feedback-title">${titreFb}</div>
       <div class="feedback-regle">📏 ${res.regle}</div>
       <div class="feedback-formule">${res.formule}</div>
       ${res.conseil ? `<div class="feedback-conseil">${res.conseil}</div>` : ""}`;
@@ -1592,7 +1622,10 @@ async function demarrerExamen() {
     state.examId        = examen.examen_id;
     state.examQuestions = examen.questions;
     state.examQIndex    = 0;
-    state.examChoix     = null;
+    state.examReponses  = examen.questions.map(() => null);
+    state.examTemps     = examen.questions.map(() => 0);
+    state.examTempsDebut = null;
+    state.examSoumission = false;
 
     $("exam-config").style.display    = "none";
     $("exam-session").style.display   = "block";
@@ -1601,17 +1634,72 @@ async function demarrerExamen() {
     $("exam-qtotal").textContent        = examen.nb_questions;
 
     afficherQExamen();
+    _demarrerChronoExamen();
   } catch(e) { alert("Erreur : "+e.message); }
+}
+
+// Mode examen : navigation libre. Chaque question garde la réponse choisie
+// (ou aucune) et le temps passé, cumulé sur toutes ses visites. Le
+// chronomètre porte sur l'épreuve entière (somme des temps accordés).
+function _choixExamen(q) {
+  if (!q._choix) {
+    const dist = Array.isArray(q.distracteurs) ? q.distracteurs
+      : JSON.parse(q.distracteurs.replace(/'/g,'"'));
+    q._choix = melangerTableau([q.reponse_correcte, ...dist.slice(0,3)]);
+  }
+  return q._choix;
+}
+
+function _cumulerTempsExamen() {
+  if (state.examTempsDebut != null && state.examQIndex != null) {
+    const i = state.examQIndex;
+    state.examTemps[i] = (state.examTemps[i] || 0) + (Date.now() - state.examTempsDebut) / 1000;
+  }
+  state.examTempsDebut = null;
+}
+
+function _majNavExamen() {
+  const nav = $("exam-nav");
+  nav.innerHTML = state.examQuestions.map((q, i) => {
+    const cls = [state.examReponses[i] ? "repondue" : "", i === state.examQIndex ? "courante" : ""].join(" ");
+    return `<button class="${cls}" onclick="allerQExamen(${i})" title="Question ${i+1}">${i+1}</button>`;
+  }).join("");
+  $("exam-btn-prec").disabled = state.examQIndex === 0;
+  $("exam-btn-suiv").disabled = state.examQIndex >= state.examQuestions.length - 1;
+  $("exam-btn-effacer").disabled = !state.examReponses[state.examQIndex];
+}
+
+function _formatDuree(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m > 0 ? `${m} min ${String(s).padStart(2,"0")} s` : `${s} s`;
+}
+
+function _demarrerChronoExamen() {
+  clearInterval(state.examTimer);
+  const duree = state.examQuestions.reduce(
+    (t, q) => t + (q.temps_accorde_s || q.ert_secondes * 1.5), 0);
+  state.examDureeTotale = duree;
+  state.examFin = Date.now() + duree * 1000;
+  const tick = () => {
+    const restant = (state.examFin - Date.now()) / 1000;
+    const pct = Math.max(0, restant / duree * 100);
+    $("exam-timer-fill").style.width = pct + "%";
+    $("exam-timer-fill").className = "timer-fill" + (pct < 15 ? " danger" : pct < 35 ? " warning" : "");
+    $("exam-timer-text").textContent = _formatDuree(restant);
+    if (restant <= 0) {
+      clearInterval(state.examTimer);
+      soumettreExamen(true);
+    }
+  };
+  tick();
+  state.examTimer = setInterval(tick, 1000);
 }
 
 function afficherQExamen() {
   const q = state.examQuestions[state.examQIndex];
-  if (!q) { terminerExamen(); return; }
-
+  if (!q) return;
   $("exam-qnum").textContent = state.examQIndex + 1;
-  state.examChoix = null;
-  $("exam-btn-valider").disabled = true;
-
   $("exam-question-zone").innerHTML = `
     <div class="question-box">
       <p class="question-enonce">${q.enonce}</p>
@@ -1620,99 +1708,97 @@ function afficherQExamen() {
         <span class="tag tag-ert">⏱ ${q.ert_secondes}s</span>
       </div>
     </div>`;
-
-  const dist = Array.isArray(q.distracteurs) ? q.distracteurs
-    : JSON.parse(q.distracteurs.replace(/'/g,'"'));
-  const choix = melangerTableau([q.reponse_correcte, ...dist.slice(0,3)]);
+  const rep = state.examReponses[state.examQIndex];
   let html = "";
-  choix.forEach((c,i) => {
-    html += `<div class="choice" id="exam-choice-${i}"
-      onclick="selectionExamen(${i},'${c.replace(/'/g,"\\'")}')">
+  _choixExamen(q).forEach((c, i) => {
+    html += `<div class="choice${rep === c ? " selected" : ""}" id="exam-choice-${i}"
+      onclick="selectionExamen(${i})">
       <div class="choice-letter">${LETTRES[i]}</div>
       <div class="choice-text">${c}</div>
     </div>`;
   });
   $("exam-choix-zone").innerHTML = html;
-
-  // Timer
-  clearInterval(state.examTimer);
-  const duree = q.temps_accorde_s || q.ert_secondes * 1.5;
   state.examTempsDebut = Date.now();
-  let restant = Math.ceil(duree);
-  $("exam-timer-text").textContent = restant;
-  $("exam-timer-fill").style.width = "100%";
-  $("exam-timer-fill").className = "timer-fill";
-
-  state.examTimer = setInterval(() => {
-    restant--;
-    const pct = Math.max(0, restant/duree*100);
-    $("exam-timer-fill").style.width = pct+"%";
-    $("exam-timer-text").textContent = Math.max(0, restant);
-    if (pct < 33) $("exam-timer-fill").className = "timer-fill danger";
-    else if (pct < 60) $("exam-timer-fill").className = "timer-fill warning";
-    if (restant <= 0) {
-      clearInterval(state.examTimer);
-      validerExamen(true);  // temps écoulé
-    }
-  }, 1000);
+  _majNavExamen();
 }
 
-function selectionExamen(idx, val) {
+function allerQExamen(i) {
+  if (i < 0 || i >= state.examQuestions.length || i === state.examQIndex) return;
+  _cumulerTempsExamen();
+  state.examQIndex = i;
+  afficherQExamen();
+}
+
+function selectionExamen(idx) {
+  const q = state.examQuestions[state.examQIndex];
   document.querySelectorAll("[id^='exam-choice-']").forEach(c=>c.classList.remove("selected"));
   $("exam-choice-"+idx).classList.add("selected");
-  state.examChoix = val;
-  $("exam-btn-valider").disabled = false;
+  state.examReponses[state.examQIndex] = _choixExamen(q)[idx];
+  _majNavExamen();
 }
 
-async function validerExamen(timeout=false) {
+function effacerReponseExamen() {
+  state.examReponses[state.examQIndex] = null;
+  document.querySelectorAll("[id^='exam-choice-']").forEach(c=>c.classList.remove("selected"));
+  _majNavExamen();
+}
+
+function terminerExamenDemande() {
+  const nb = state.examQuestions.length;
+  const sans = state.examQuestions.filter((q, i) => !state.examReponses[i]).length;
+  const msg = sans > 0
+    ? `Vous n'avez pas répondu à ${sans} question(s) sur ${nb}. Elles rapporteront 0 point. Terminer l'épreuve ?`
+    : "Terminer l'épreuve et voir le bulletin ?";
+  if (confirm(msg)) soumettreExamen(false);
+}
+
+async function soumettreExamen(tempsEcoule) {
+  if (state.examSoumission) return;
+  state.examSoumission = true;
   clearInterval(state.examTimer);
-  const q   = state.examQuestions[state.examQIndex];
-  const rep = timeout ? "" : (state.examChoix || "");
-  const tr  = (Date.now() - state.examTempsDebut) / 1000;
-
+  _cumulerTempsExamen();
+  if (tempsEcoule) {
+    $("exam-choix-zone").insertAdjacentHTML("afterbegin",
+      '<div class="alert alert-warn" style="margin-bottom:10px">⏰ Temps de l\'épreuve écoulé : vos réponses sont enregistrées, les questions sans réponse rapportent 0 point.</div>');
+    await new Promise(r => setTimeout(r, 2000));
+  }
   try {
-    const q = state.examQuestions[state.examQIndex];
-    await api("POST", "/examen/repondre", {
-      examen_id:         state.examId,
-      numero_question:   state.examQIndex + 1,
-      reponse_apprenant: rep,
-      temps_reponse_s:   tr,
-    });
-
-    // Tracking réponse examen si connecté
-    if (auth.token && state.trackExamId && q) {
-      const correct = rep.trim().toLowerCase() === q.reponse_correcte.trim().toLowerCase();
-      try {
-        await apiAuth("POST", "/tracking/reponse_examen", {
-          session_examen_id: state.trackExamId,
-          objectif_code:     q.objectif_code   || "",
-          mode_bloom:        q.mode_bloom       || $("exam-bloom").value,
-          niveau_complexite: q.niveau_complexite|| "moyen",
-          enonce:            q.enonce           || "",
-          reponse_apprenant: rep,
-          reponse_correcte:  q.reponse_correcte || "",
-          est_correct:       correct,
-          ert_secondes:      q.ert_secondes     || 0,
-          score_question:    correct ? (q.score_pedagogique || 0) : 0,
-          temps_reponse_s:   tr,
-        });
-      } catch(e) { console.warn("Tracking exam réponse:", e.message); }
+    for (let i = 0; i < state.examQuestions.length; i++) {
+      const q   = state.examQuestions[i];
+      const rep = state.examReponses[i] || "";
+      const tr  = state.examTemps[i] || 0;
+      await api("POST", "/examen/repondre", {
+        examen_id:         state.examId,
+        numero_question:   i + 1,
+        reponse_apprenant: rep,
+        temps_reponse_s:   tr,
+      });
+      // Suivi : seules les questions répondues sont enregistrées comme réponses
+      if (rep && auth.token && state.trackExamId) {
+        const correct = rep.trim().toLowerCase() === q.reponse_correcte.trim().toLowerCase();
+        try {
+          await apiAuth("POST", "/tracking/reponse_examen", {
+            session_examen_id: state.trackExamId,
+            objectif_code:     q.objectif_code   || "",
+            mode_bloom:        q.mode_bloom       || $("exam-bloom").value,
+            niveau_complexite: q.niveau_complexite|| "moyen",
+            enonce:            q.enonce           || "",
+            reponse_apprenant: rep,
+            reponse_correcte:  q.reponse_correcte || "",
+            est_correct:       correct,
+            ert_secondes:      q.ert_secondes     || 0,
+            score_question:    correct ? (q.score_pedagogique || 0) : 0,
+            temps_reponse_s:   tr,
+          });
+        } catch(e) { console.warn("Tracking exam réponse:", e.message); }
+      }
     }
-
-    if (timeout) {
-      // Signaler le temps écoulé avant de passer à la suite
-      $("exam-choix-zone").insertAdjacentHTML("afterbegin",
-        '<div class="alert alert-warn" style="margin-bottom:10px">⏰ Temps écoulé : cette question est comptée sans réponse.</div>');
-      $("exam-btn-valider").disabled = true;
-      await new Promise(r => setTimeout(r, 2000));
-    }
-    state.examQIndex++;
-    if (state.examQIndex >= state.examQuestions.length) {
-      terminerExamen();
-    } else {
-      afficherQExamen();
-    }
-  } catch(e) { alert(e.message); }
+    terminerExamen();
+  } catch(e) {
+    alert(e.message);
+  } finally {
+    state.examSoumission = false;
+  }
 }
 
 async function terminerExamen() {

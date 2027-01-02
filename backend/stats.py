@@ -28,21 +28,21 @@ OBJECTIFS_ORDRE = [
 ]
 
 OBJECTIFS_NOMS = {
-    'PROP':       'Identifier une proposition',
-    'VVER':       'Valeur de vérité',
-    'TVER':       'Table de vérité',
-    'NEG_SIMPLE': 'Négation simple',
-    'CONN_ID':    'Identifier les connecteurs',
-    'CONN_TRAD':  'Traduction LN → formel',
-    'CONN_INV':   'Traduction formel → LN',
-    'IMP':        'Implication logique',
-    'EQUIV':      'Équivalence logique',
-    'MORGAN':     'Lois de De Morgan',
-    'NEG_COMP':   'Négation d\'une proposition composée',
-    'NEG_IMP':    'Négation d\'une implication',
-    'QUANT_TRAD': 'Traduction avec quantificateurs',
-    'NEG_QUANT':  'Négation des quantificateurs',
-    'CONTRAP':    'Raisonnement par contraposée',
+    'PROP': 'Identifier une proposition logique parmi plusieurs énoncés',
+    'VVER': "Déterminer la valeur de vérité d'une proposition composée à partir des valeurs de ses composantes",
+    'TVER': 'Associer une proposition composée à sa table de vérité',
+    'NEG_SIMPLE': "Formuler la négation d'une proposition simple",
+    'CONN_ID': 'Identifier le connecteur logique exprimé dans une phrase',
+    'CONN_TRAD': 'Traduire en symboles une proposition composée énoncée en français',
+    'CONN_INV': 'Traduire en français une proposition composée écrite en symboles',
+    'IMP': "Déterminer la valeur de vérité d'une implication",
+    'EQUIV': "Reconnaître les formes équivalentes d'une équivalence P ⇔ Q et les cas où elle est fausse",
+    'MORGAN': 'Appliquer les lois de De Morgan pour nier une conjonction ou une disjonction',
+    'NEG_COMP': "Formuler la négation d'une proposition composée",
+    'NEG_IMP': "Formuler la négation d'une implication",
+    'QUANT_TRAD': 'Traduire en symboles un énoncé qui comporte un quantificateur',
+    'NEG_QUANT': "Formuler la négation d'un énoncé quantifié",
+    'CONTRAP': "Formuler la contraposée d'une implication",
 }
 
 
@@ -155,7 +155,7 @@ def get_tableau_bord() -> dict:
     ).fetchone()[0]
 
     nb_rep_exam = conn.execute(
-        "SELECT COUNT(*) FROM track_reponses_exam"
+        "SELECT COUNT(*) FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')"
     ).fetchone()[0]
 
     total_reponses = nb_rep_adapt + nb_rep_exam
@@ -166,7 +166,7 @@ def get_tableau_bord() -> dict:
     ).fetchone()[0]
 
     correctes_exam = conn.execute(
-        "SELECT COALESCE(SUM(est_correct),0) FROM track_reponses_exam"
+        "SELECT COALESCE(SUM(est_correct),0) FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')"
     ).fetchone()[0]
 
     taux_global = round(
@@ -179,7 +179,7 @@ def get_tableau_bord() -> dict:
     ).fetchone()[0]
 
     ert_exam = conn.execute(
-        "SELECT COALESCE(AVG(ert_secondes),0) FROM track_reponses_exam"
+        "SELECT COALESCE(AVG(ert_secondes),0) FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')"
     ).fetchone()[0]
 
     ert_global = round(
@@ -201,7 +201,7 @@ def get_tableau_bord() -> dict:
         FROM (
             SELECT objectif_code, est_correct FROM track_reponses_adapt
             UNION ALL
-            SELECT objectif_code, est_correct FROM track_reponses_exam
+            SELECT objectif_code, est_correct FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')
         )
         GROUP BY objectif_code
         ORDER BY taux ASC
@@ -215,7 +215,7 @@ def get_tableau_bord() -> dict:
         FROM (
             SELECT objectif_code, est_correct FROM track_reponses_adapt
             UNION ALL
-            SELECT objectif_code, est_correct FROM track_reponses_exam
+            SELECT objectif_code, est_correct FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')
         )
         GROUP BY objectif_code
         ORDER BY taux DESC
@@ -275,7 +275,7 @@ def get_stats_objectifs() -> list:
             UNION ALL
             SELECT objectif_code, mode_bloom,
                    est_correct, ert_secondes, score_question
-            FROM track_reponses_exam
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')
         )
         GROUP BY objectif_code, mode_bloom
         ORDER BY objectif_code, mode_bloom
@@ -376,7 +376,7 @@ def get_stats_apprenant(utilisateur_id: int) -> dict:
             UNION ALL
             SELECT objectif_code, mode_bloom, est_correct,
                    ert_secondes, score_question, date_reponse
-            FROM track_reponses_exam WHERE utilisateur_id=?
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '') WHERE utilisateur_id=?
         )
         GROUP BY objectif_code, mode_bloom
     """, (utilisateur_id, utilisateur_id)).fetchall()
@@ -392,7 +392,7 @@ def get_stats_apprenant(utilisateur_id: int) -> dict:
             FROM track_reponses_adapt WHERE utilisateur_id=?
             UNION ALL
             SELECT date_reponse, est_correct, ert_secondes
-            FROM track_reponses_exam WHERE utilisateur_id=?
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '') WHERE utilisateur_id=?
         )
         GROUP BY semaine
         ORDER BY semaine
@@ -524,7 +524,7 @@ def get_stats_cohorte(
             FROM track_reponses_adapt ra
             UNION ALL
             SELECT re.objectif_code, re.est_correct, re.utilisateur_id
-            FROM track_reponses_exam re
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '') re
         ) r
         JOIN utilisateurs u ON r.utilisateur_id = u.id
         {filtres_sql}
@@ -554,7 +554,7 @@ def get_stats_cohorte(
             FROM track_reponses_adapt ra
             UNION ALL
             SELECT re.mode_bloom, re.ert_secondes, re.utilisateur_id
-            FROM track_reponses_exam re
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '') re
         ) r
         JOIN utilisateurs u ON r.utilisateur_id = u.id
         {filtres_sql}
@@ -607,7 +607,7 @@ def get_matrice_correlations() -> dict:
             FROM track_reponses_adapt
             UNION ALL
             SELECT utilisateur_id, objectif_code, est_correct
-            FROM track_reponses_exam
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')
         )
         GROUP BY utilisateur_id, objectif_code
     """).fetchall()
@@ -717,7 +717,7 @@ def get_progression_temporelle(granularite: str = 'semaine') -> list:
             UNION ALL
             SELECT date_reponse, est_correct,
                    ert_secondes, utilisateur_id
-            FROM track_reponses_exam
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '')
         )
         GROUP BY periode
         ORDER BY periode
@@ -833,7 +833,7 @@ def exporter_stats_csv(type_stats: str = 'objectifs') -> str:
                    r.objectif_code, r.mode_bloom, r.niveau_complexite,
                    r.est_correct, r.ert_secondes, r.score_question,
                    r.date_reponse, 'examen' as source
-            FROM track_reponses_exam r
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '') r
             JOIN utilisateurs u ON r.utilisateur_id=u.id
             ORDER BY date_reponse
         """).fetchall()
@@ -886,7 +886,7 @@ def exporter_stats_spss(type_stats: str = 'reponses') -> bytes:
                    r.niveau_complexite, r.est_correct,
                    r.ert_secondes, r.score_question,
                    r.date_reponse, 0 as source_adaptatif
-            FROM track_reponses_exam r
+            FROM (SELECT * FROM track_reponses_exam WHERE TRIM(COALESCE(reponse_apprenant, '')) <> '') r
             JOIN utilisateurs u ON r.utilisateur_id=u.id
         """).fetchall()
         conn.close()
